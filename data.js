@@ -1,253 +1,568 @@
-// NyayaDesk — Situations, Official Portals, Fees, Deadlines & Draft Templates
+// NyayaDesk — Concern-to-Authority Database, Timing Gates, Situations & Customized Filing Steps
 
 function formatToday() {
   return new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' });
 }
 
-const SITUATIONS = [
-  {
-    id: 'consumer-refund',
-    category: 'Consumer',
-    title: 'Online order never delivered / refund refused',
-    summary: 'E-commerce seller or platform failed to deliver or refused a valid refund.',
-    icon: 'shopping-bag',
-    authority: 'National Consumer Helpline (1915) & e-Jagriti',
-    portalName: 'e-Jagriti / NCH Portal',
-    portalUrl: 'https://e-jagriti.gov.in/',
-    secondaryPortalUrl: 'https://consumerhelpline.gov.in/',
-    fee: '₹0 (Nil) up to ₹5 lakh claim',
-    deadline: '2 years from issue (Sec 69, Consumer Protection Act 2019)',
-    triggerDays: 15,
-    escalationRule: 'No reply in 15 days to written notice → Call National Consumer Helpline (1915) or file formal complaint on e-Jagriti (₹0 fee up to ₹5 lakh).',
-    steps: [
-      'Send this formal written notice to the seller/platform grievance email and keep a screenshot/postal receipt.',
-      'Wait 15 days for refund or resolution.',
-      'If unresolved, register free on National Consumer Helpline (1915 or consumerhelpline.gov.in).',
-      'For formal compensation orders, file online at e-jagriti.gov.in (no lawyer required; ₹0 fee up to ₹5 lakh).'
-    ],
-    questions: [
-      { key: 'name', label: 'Your Full Name & City', type: 'text', placeholder: 'e.g. Aarav Sharma, Lucknow', required: true },
-      { key: 'address', label: 'Your Postal Address & Email/Phone', type: 'text', placeholder: 'e.g. 14 Gomti Nagar, Lucknow | aarav@example.com', required: true },
-      { key: 'company', label: 'Seller / Platform Name', type: 'text', placeholder: 'e.g. QuickKart Retail Pvt. Ltd.', required: true },
-      { key: 'orderRef', label: 'Order ID & Order Date', type: 'text', placeholder: 'e.g. ORD-992814 dated 12 Oct 2026', required: true },
-      { key: 'amount', label: 'Amount Paid (₹)', type: 'text', placeholder: 'e.g. ₹4,499', required: true },
-      { key: 'relief', label: 'Issue & Relief Sought', type: 'textarea', placeholder: 'e.g. Order cancelled by seller on 18 Oct 2026 but refund not credited. Seeking full refund of ₹4,499 with interest.', required: true }
-    ],
-    demo: {
-      name: 'Aarav Sharma, Lucknow',
-      address: 'B-42 Gomti Nagar, Lucknow 226010 | +91-9876543210',
-      company: 'QuickKart Marketplace Pvt. Ltd. (Grievance Officer)',
-      orderRef: 'ORD-883412 dated 28 October 2026',
-      amount: '₹6,299',
-      relief: 'Order was marked "Undelivered" and auto-cancelled on 03 Nov 2026, yet the refund of ₹6,299 has not been credited despite 3 support tickets (#TK-4410, #TK-4892). Seeking immediate full refund of ₹6,299.'
-    },
-    buildDraft: (a) => {
-      const today = formatToday();
-      return `NOTICE OF CONSUMER GRIEVANCE (PRE-FILING DEMAND)\nDate: ${today}\n\nTo,\nThe Grievance Officer,\n${a.company}\n\nFrom:\n${a.name}\n${a.address}\n\nSubject: Non-delivery / Refusal of Refund for Order ${a.orderRef} (Amount: ${a.amount})\n\nSir/Madam,\n\nI am writing to place on formal record a deficiency in service and unfair trade practice under the Consumer Protection Act, 2019 regarding my order referenced above.\n\n1. Transaction Details: I placed Order ${a.orderRef} with ${a.company} and paid ${a.amount} in full.\n2. Grievance: ${a.relief}\n3. Relief Demanded: Kindly process and credit the complete due amount / relief within 15 (fifteen) days from the receipt of this notice.\n\nPlease note that if this grievance is not resolved within 15 days, I shall be constrained to escalate the matter to the National Consumer Helpline (1915 / consumerhelpline.gov.in) and file a formal consumer complaint before the District Consumer Disputes Redressal Commission via the e-Jagriti portal (e-jagriti.gov.in), seeking refund, interest, and compensation for mental agony and costs.\n\nAll invoices, payment proofs, and prior communication records are preserved.\n\nSincerely,\n\n${a.name}\n${a.address}`;
-    }
-  },
-  {
-    id: 'consumer-defect',
-    category: 'Consumer',
-    title: 'Defective product or warranty denied',
-    summary: 'Faulty appliance/gadget or service center refusing valid warranty repair or replacement.',
-    icon: 'wrench',
-    authority: 'Brand Grievance Officer → NCH (1915) / e-Jagriti',
-    portalName: 'e-Jagriti Portal',
-    portalUrl: 'https://e-jagriti.gov.in/',
-    fee: '₹0 (Nil) up to ₹5 lakh claim',
-    deadline: '2 years from defect/refusal (Sec 69, CPA 2019)',
-    triggerDays: 15,
-    escalationRule: 'No reply in 15 days → File on National Consumer Helpline (1915) or District Commission via e-Jagriti.',
-    steps: [
-      'Send this written notice to the manufacturer/dealer Grievance Officer with invoice & job-sheet copies.',
-      'Allow 15 days for repair, replacement, or refund.',
-      'If refused or ignored, lodge a complaint on consumerhelpline.gov.in (1915).',
-      'File formally on e-jagriti.gov.in within 2 years of defect.'
-    ],
-    questions: [
-      { key: 'name', label: 'Your Full Name & City', type: 'text', placeholder: 'e.g. Priya Verma, Kanpur', required: true },
-      { key: 'address', label: 'Address & Contact', type: 'text', placeholder: 'e.g. 22 Civil Lines, Kanpur | priya@example.com', required: true },
-      { key: 'brand', label: 'Brand / Authorized Seller', type: 'text', placeholder: 'e.g. VoltEdge Appliances India Ltd.', required: true },
-      { key: 'invoice', label: 'Product, Invoice No. & Purchase Date', type: 'text', placeholder: 'e.g. Split AC 1.5T, Inv #VE-2026-119 dated 10 May 2026', required: true },
-      { key: 'amount', label: 'Invoice Value (₹)', type: 'text', placeholder: 'e.g. ₹34,500', required: true },
-      { key: 'defect', label: 'Defect & Warranty Refusal Details', type: 'textarea', placeholder: 'e.g. Compressor failed within 4 months of purchase; service center refused warranty citing vague physical wear.', required: true }
-    ],
-    demo: {
-      name: 'Priya Verma, Kanpur',
-      address: '22 Civil Lines, Kanpur 208001 | +91-9811223344',
-      brand: 'VoltEdge Appliances India Pvt. Ltd.',
-      invoice: 'VoltEdge 1.5T Inverter AC | Invoice #VE-9041 dated 15 May 2026',
-      amount: '₹36,900',
-      defect: 'The unit stopped cooling within 5 months (under 1-year comprehensive warranty). Authorized service ticket #SR-7712 was closed without repair, and replacement was denied.'
-    },
-    buildDraft: (a) => {
-      const today = formatToday();
-      return `WRITTEN NOTICE FOR DEFECTIVE GOODS & WARRANTY SERVICE\nDate: ${today}\n\nTo,\nThe Grievance Officer / Customer Relations Head,\n${a.brand}\n\nFrom:\n${a.name}\n${a.address}\n\nSubject: Formal Complaint Regarding Defective Product (${a.invoice}, Value: ${a.amount})\n\nSir/Madam,\n\nI purchased ${a.invoice} for ${a.amount}. The product is covered under valid warranty, yet suffers from a manufacturing/functional defect.\n\n1. Facts of Defect: ${a.defect}\n2. Legal Position: Supplying defective goods and failing to honour warranty obligations constitutes a "defect" and "deficiency in service" under the Consumer Protection Act, 2019.\n3. Action Required: Kindly arrange free-of-cost repair, replacement with a defect-free unit, or full refund of ${a.amount} within 15 days of this notice.\n\nFailing resolution within 15 days, I will lodge a formal complaint with the National Consumer Helpline (1915) and the District Consumer Disputes Redressal Commission via e-Jagriti (e-jagriti.gov.in).\n\nSincerely,\n\n${a.name}\n${a.address}`;
-    }
-  },
-  {
-    id: 'govt-passport',
-    category: 'Govt Services',
-    title: 'Passport application delayed / stuck',
-    summary: 'Passport stuck in police verification or RPO processing beyond standard 30 days.',
-    icon: 'passport',
-    authority: 'Regional Passport Office (RPO) & CPGRAMS (MEA)',
-    portalName: 'CPGRAMS (pgportal.gov.in)',
-    portalUrl: 'https://pgportal.gov.in/',
-    secondaryPortalUrl: 'https://www.passportindia.gov.in/psp/Grievance',
-    fee: '₹0 (Free)',
-    deadline: '21-day resolution target on CPGRAMS; 30-day appeal window',
-    triggerDays: 21,
-    escalationRule: 'No resolution in 21 days on CPGRAMS → File Appeal to Nodal Appellate Authority within 30 days of closure (or file an RTI for file movement).',
-    steps: [
-      'First log a grievance on Passport Seva (passportindia.gov.in) or call 1800-258-1800 to get a Service Request Number (SRN).',
-      'If stuck beyond 30 days, lodge a formal grievance on CPGRAMS (pgportal.gov.in) under Ministry of External Affairs.',
-      'Attach your File Number, acknowledgement receipt, and police verification date.',
-      'Track via CPGRAMS Registration ID; target resolution is 21 days.'
-    ],
-    questions: [
-      { key: 'name', label: 'Applicant Full Name', type: 'text', placeholder: 'e.g. Rohan Kulkarni', required: true },
-      { key: 'address', label: 'Address & Phone/Email', type: 'text', placeholder: 'e.g. Pune 411004 | +91-9822001122', required: true },
-      { key: 'fileNo', label: 'Passport File Number', type: 'text', placeholder: 'e.g. PN1079823411226', required: true },
-      { key: 'rpo', label: 'Application Date & RPO / PSK', type: 'text', placeholder: 'e.g. Applied 02 Oct 2026 at PSK Lucknow', required: true },
-      { key: 'status', label: 'Current Portal Status & Delay', type: 'text', placeholder: 'e.g. Police verification completed 35 days ago; still "Under Review at RPO"', required: true },
-      { key: 'urgency', label: 'Urgency / Action Requested', type: 'textarea', placeholder: 'e.g. Need passport urgently for work travel. Request immediate clearance and dispatch.', required: true }
-    ],
-    demo: {
-      name: 'Rohan Kulkarni',
-      address: 'Flat 302, Aliganj, Lucknow 226024 | +91-9839012345',
-      fileNo: 'LK1068845129026',
-      rpo: 'Applied on 05 October 2026 at PSK Lucknow (RPO Lucknow)',
-      status: 'Police verification completed on 14 October 2026; status stuck at "Under Review at Regional Passport Office" for 38 days.',
-      urgency: 'Requesting immediate status update, clearance of any pending objection, and dispatch of passport as my overseas work joining is scheduled next month.'
-    },
-    buildDraft: (a) => {
-      const today = formatToday();
-      return `PUBLIC GRIEVANCE FOR DELAYED PASSPORT APPLICATION\nDate: ${today}\n\nTo,\nThe Regional Passport Officer / Public Grievance Cell,\nMinistry of External Affairs (via Passport Seva / CPGRAMS: pgportal.gov.in)\n\nApplicant:\n${a.name}\n${a.address}\n\nSubject: Expedited Processing Request for Delayed Passport File No. ${a.fileNo}\n\nSir/Madam,\n\nI respectfully submit this grievance regarding the undue delay in processing my passport application.\n\n1. File Number: ${a.fileNo}\n2. Submission Details: ${a.rpo}\n3. Current Status: ${a.status}\n4. Request: ${a.urgency}\n\nAs the application has exceeded the standard processing window without further communication, I request your kind intervention to review my file, inform me if any clarification is required, and expedite issuance/dispatch.\n\nThank you.\n\nSincerely,\n\n${a.name}\n${a.address}`;
-    }
-  },
-  {
-    id: 'rti-request',
-    category: 'RTI',
-    title: 'RTI Application — file status or delayed service',
-    summary: 'Ask a government department for official records, action taken, or reasons for delay under RTI Act 2005.',
-    icon: 'file-text',
-    authority: 'Central/State Public Information Officer (CPIO / PIO)',
+function computeDaysSince(dateStr) {
+  if (!dateStr) return 0;
+  const d = new Date(dateStr + 'T00:00:00');
+  if (isNaN(d.getTime())) return 0;
+  return Math.max(0, Math.floor((new Date() - d) / 86400000));
+}
+
+function formatDateReadable(dateStr) {
+  if (!dateStr) return 'the submission date';
+  const d = new Date(dateStr + 'T00:00:00');
+  if (isNaN(d.getTime())) return dateStr;
+  return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' });
+}
+
+function parseNumericAmount(str) {
+  const cleaned = String(str || '').replace(/[^\d.]/g, '');
+  const val = parseFloat(cleaned);
+  return isNaN(val) ? 0 : val;
+}
+
+const CONCERN_MAP = {
+  'rti-passport': {
+    label: 'Passport delay / Police verification stuck',
+    jurisdiction: 'Central Government',
+    authority: 'CPIO, Regional Passport Office (Ministry of External Affairs)',
     portalName: 'RTI Online (rtionline.gov.in)',
     portalUrl: 'https://rtionline.gov.in/',
-    fee: '₹10 (₹0 for BPL applicants with proof)',
-    deadline: 'PIO must reply within 30 days (48 hrs for life/liberty)',
+    ministryPath: 'Ministry of External Affairs → CPV Division / Regional Passport Office',
+    ipoPayableTo: 'Accounts Officer, Regional Passport Office'
+  },
+  'rti-municipal': {
+    label: 'Municipal / Property mutation / Road & water work',
+    jurisdiction: 'State / Local Body',
+    authority: 'Public Information Officer (PIO), Municipal Corporation / Development Authority',
+    portalName: 'Offline Speed Post + ₹10 IPO',
+    portalUrl: 'https://rtionline.gov.in/',
+    ministryPath: null,
+    ipoPayableTo: 'Accounts Officer, Municipal Corporation'
+  },
+  'rti-railways': {
+    label: 'Railway ticket refund / TDR / Parcel claim',
+    jurisdiction: 'Central Government',
+    authority: 'CPIO, Ministry of Railways (Concerned Zonal Railway)',
+    portalName: 'RTI Online (rtionline.gov.in)',
+    portalUrl: 'https://rtionline.gov.in/',
+    ministryPath: 'Ministry of Railways → Concerned Zonal Railway / IRCTC',
+    ipoPayableTo: 'FA & CAO, Concerned Zonal Railway'
+  },
+  'rti-incometax': {
+    label: 'Income Tax refund / PAN / TDS discrepancy',
+    jurisdiction: 'Central Government',
+    authority: 'CPIO, Central Board of Direct Taxes (Income Tax Dept.)',
+    portalName: 'RTI Online (rtionline.gov.in)',
+    portalUrl: 'https://rtionline.gov.in/',
+    ministryPath: 'Department of Revenue → Central Board of Direct Taxes (CBDT)',
+    ipoPayableTo: 'Zonal Accounts Officer, CBDT'
+  },
+  'rti-welfare': {
+    label: 'Ration card / Pension / State welfare scheme',
+    jurisdiction: 'State Government',
+    authority: 'PIO, District Supply Officer / Social Welfare Office',
+    portalName: 'Speed Post + ₹10 IPO',
+    portalUrl: 'https://rtionline.gov.in/',
+    ministryPath: null,
+    ipoPayableTo: 'District Supply / Social Welfare Officer'
+  },
+  'rti-police': {
+    label: 'Police FIR / Complaint action-taken status',
+    jurisdiction: 'State Government',
+    authority: 'PIO, Office of the Superintendent of Police (District Police)',
+    portalName: 'Speed Post + ₹10 IPO',
+    portalUrl: 'https://rtionline.gov.in/',
+    ministryPath: null,
+    ipoPayableTo: 'Superintendent of Police'
+  }
+};
+
+function buildCustomRTISteps(a, route) {
+  const isBPL = a.bpl && a.bpl.startsWith('Yes');
+  const isCentral = route.jurisdiction === 'Central Government';
+  const days = computeDaysSince(a.appliedDate);
+  const refNote = a.refNo ? `Reference ${a.refNo} (pending ${days} days since ${formatDateReadable(a.appliedDate)})` : 'your reference';
+  const ticketNote = a.altRef ? ` Also attach/mention your earlier grievance #${a.altRef}.` : '';
+
+  if (isCentral) {
+    return [
+      `Your concern ("${route.label}") falls under a Central Government authority (${route.authority}).`,
+      `Open rtionline.gov.in → Click "Submit Request" → Select ${route.ministryPath}.`,
+      `Paste the generated draft for ${refNote}.${ticketNote}`,
+      isBPL
+        ? `Because you selected BPL Category, your ₹10 fee is WAIVED u/s 7(5) — upload your BPL card scan in the portal instead of paying.`
+        : `Pay the ₹10 RTI fee via UPI/NetBanking (or if sending offline via Speed Post from ${a.address || 'your address'}, attach a ₹10 IPO payable to "${route.ipoPayableTo}").`,
+      `Save your RTI Registration No. in the Follow-Up Tracker; if no reply arrives in 30 days, file a First Appeal.`
+    ];
+  }
+  return [
+    `Your concern ("${route.label}") is a ${route.jurisdiction} office — Central rtionline.gov.in does NOT accept this filing.`,
+    `Print the generated PDF referencing ${refNote} and sign above "${a.name}".${ticketNote}`,
+    isBPL
+      ? `Because you selected BPL Category, ₹10 fee is WAIVED u/s 7(5) — attach a self-attested photocopy of your BPL card instead of an IPO.`
+      : `Buy a ₹10 Indian Postal Order (IPO) at your nearest Post Office and write "${route.ipoPayableTo}" in the "Pay to" field.`,
+    `Send the signed packet via Speed Post AD from ${a.address || 'your Post Office'} to ${route.authority} and save the 13-digit tracking number.`
+  ];
+}
+
+const SITUATIONS = [
+  {
+    id: 'rti-smart',
+    category: 'RTI',
+    title: 'RTI Application — Auto-Routed by Concern',
+    summary: 'Pick your concern; we identify the exact Central/State PIO, filing mode, and draft legal RTI queries.',
+    authority: 'Auto-mapped from your concern',
+    portalName: 'Central Online / State Speed Post',
+    portalUrl: 'https://rtionline.gov.in/',
+    fee: '₹10 (₹0 for BPL u/s 7(5))',
+    deadline: '30 days for PIO reply (48 hrs if life/liberty)',
     triggerDays: 30,
-    escalationRule: 'No reply in 30 days → File First Appeal under Section 19(1) within the next 30 days (₹0 fee for Central Govt; late info is free of copying charges under Sec 7(6)).',
-    steps: [
-      'For Central Govt ministries/departments, paste this text directly into rtionline.gov.in and pay ₹10 online.',
-      'For State Govt/local bodies, print and send via Speed Post with a ₹10 Indian Postal Order (IPO) or state-prescribed mode.',
-      'Note your RTI Registration Number and filing date in the Follow-Up Tracker.',
-      'If no reply arrives in 30 days, file a First Appeal under Section 19(1).'
+    escalationRule: 'No reply in 30 days → File First Appeal u/s 19(1) within next 30 days (late information is FREE u/s 7(6)).',
+    hasConcernMapper: true,
+    concernOptions: Object.entries(CONCERN_MAP).map(([id, c]) => ({ id, label: c.label, jurisdiction: c.jurisdiction })),
+    clausesLabel: 'Select what information NyayaDesk should legally demand',
+    clauses: [
+      { id: 'progress', label: 'Certified daily file movement & action-taken log', checked: true, legalText: 'Provide the certified daily progress report and file movement register indicating each date, desk, and action taken on the referenced matter from submission till the date of reply.' },
+      { id: 'officer', label: 'Name & designation of officer holding the file', checked: true, legalText: 'State the name, designation, and official section of the public servant(s) with whom the referenced file is currently pending.' },
+      { id: 'reason', label: 'Recorded reasons for delay (Section 4(1)(d))', checked: true, legalText: 'Supply the recorded administrative reasons for non-disposal beyond the prescribed Citizen Charter timeline, in terms of Section 4(1)(d) of the RTI Act, 2005.' },
+      { id: 'copies', label: 'Certified copies of file notings & inspection reports', checked: false, legalText: 'Furnish certified copies of all file notings, verification reports, and internal correspondence generated in this matter under Section 2(j)(ii) of the Act.' }
     ],
     questions: [
-      { key: 'name', label: 'Applicant Full Name (Indian Citizen)', type: 'text', placeholder: 'e.g. Meera Nair', required: true },
-      { key: 'address', label: 'Postal Address & Phone/Email', type: 'text', placeholder: 'e.g. 18 Indiranagar, Bengaluru 560038', required: true },
-      { key: 'authority', label: 'Public Authority / Department Name', type: 'text', placeholder: 'e.g. Municipal Corporation / Ministry of Railways', required: true },
-      { key: 'subject', label: 'Subject / Reference Number', type: 'text', placeholder: 'e.g. Status of Property Mutation Application #MUT-4412', required: true },
-      { key: 'points', label: 'Specific Information Sought (Numbered Points)', type: 'textarea', placeholder: 'e.g. 1. Daily progress report on application #MUT-4412. 2. Name/designation of officer currently holding the file. 3. Prescribed time limit under Citizen Charter.', required: true },
-      { key: 'bpl', label: 'BPL Category? (Fee Exemption u/s 7(5))', type: 'select', options: ['No — Paying ₹10 RTI Fee', 'Yes — BPL Cardholder (Fee Exempt)'], required: true }
+      { key: 'name', label: 'Your Full Name (Indian Citizen)', type: 'text', required: true },
+      { key: 'address', label: 'Postal Address & Phone/Email', type: 'text', required: true },
+      { key: 'refNo', label: 'Application / File / Receipt Number', type: 'text', required: true },
+      { key: 'appliedDate', label: 'Date You Originally Applied', type: 'date', required: true },
+      { key: 'currentStatus', label: 'Current Status Shown', type: 'select', options: ['Pending / No update received', 'Stuck in verification / inspection', 'Marked completed but document/refund not received', 'Application returned without written reason'], required: true },
+      { key: 'bpl', label: 'BPL Category? (Fee Exemption u/s 7(5))', type: 'select', options: ['No — Paying ₹10 RTI Fee', 'Yes — BPL Cardholder (Fee Exempt)'], required: true },
+      { key: 'altRef', label: 'Prior Grievance / Helpline Ticket No.', type: 'text', required: false }
     ],
     demo: {
-      name: 'Meera Nair',
-      address: '18 Indiranagar, Lucknow 226016 | meera.nair@example.com',
-      authority: 'Lucknow Development Authority / Concerned Public Authority',
-      subject: 'Action Taken on Building Plan / Grievance Reference #LDA-2026-881',
-      points: '1. Provide the certified daily progress / movement log of Application #LDA-2026-881 from date of submission.\n2. State the name and designation of the official(s) responsible for processing this file.\n3. Provide a copy of the Citizen Charter / prescribed timeline for disposal of such applications.\n4. State the recorded reasons for delay beyond 30 days.',
-      bpl: 'No — Paying ₹10 RTI Fee'
+      concernId: 'rti-municipal',
+      name: 'Rohan Mehta',
+      address: 'Sector F, Jankipuram, Lucknow 226021 | +91-9876543210',
+      refNo: 'LMC-2026-8841',
+      appliedDate: '2026-10-25',
+      currentStatus: 'Stuck in verification / inspection',
+      bpl: 'No — Paying ₹10 RTI Fee',
+      altRef: 'PG-44210'
     },
-    buildDraft: (a) => {
+    resolveRouting: (ans) => {
+      const base = CONCERN_MAP[ans.concernId] || CONCERN_MAP['rti-passport'];
+      const isBPL = ans.bpl && ans.bpl.startsWith('Yes');
+      return {
+        ...base,
+        fee: isBPL ? '₹0 (Exempt u/s 7(5) — BPL)' : '₹10 (Online / IPO)',
+        steps: buildCustomRTISteps(ans, base)
+      };
+    },
+    buildDraft: (a, sit, route) => {
       const today = formatToday();
+      const days = computeDaysSince(a.appliedDate);
+      const appliedReadable = formatDateReadable(a.appliedDate);
+      const selectedClauses = (a.clauses && a.clauses.length) ? a.clauses : sit.clauses.filter((c) => c.checked).map((c) => c.id);
+      const numberedQueries = sit.clauses
+        .filter((c) => selectedClauses.includes(c.id))
+        .map((c, idx) => `${idx + 1}. ${c.legalText}`)
+        .join('\n');
       const feeLine = a.bpl && a.bpl.startsWith('Yes')
-        ? 'Application Fee: Exempted under Section 7(5) of the RTI Act, 2005 (BPL proof attached).'
-        : 'Application Fee: ₹10/- (Paid via RTI Online / Indian Postal Order / Prescribed Mode).';
-      return `APPLICATION FOR INFORMATION UNDER SECTION 6(1) OF THE RIGHT TO INFORMATION ACT, 2005\nDate: ${today}\n\nTo,\nThe Public Information Officer (PIO),\n${a.authority}\n\nApplicant Details:\nName: ${a.name}\nAddress: ${a.address}\n\nSubject: ${a.subject}\n\nSir/Madam,\n\nUnder the provisions of Section 6(1) of the Right to Information Act, 2005, I request you to kindly provide the following information:\n\n${a.points}\n\nI state that I am a citizen of India. If any part of this information pertains to another public authority, kindly transfer the application under Section 6(3) of the RTI Act within 5 days and intimate me.\n\n${feeLine}\n\nKindly supply the information within the statutory period of 30 days as mandated under Section 7(1) of the Act.\n\nYours faithfully,\n\n${a.name}\n${a.address}`;
+        ? 'Application Fee: Exempted under Section 7(5) of the RTI Act, 2005 (BPL proof enclosed).'
+        : `Application Fee: ${route.fee} (enclosed/paid as prescribed).`;
+      const altLine = a.altRef ? ` (prior grievance ref: ${a.altRef})` : '';
+      return `APPLICATION FOR INFORMATION UNDER SECTION 6(1) OF THE RIGHT TO INFORMATION ACT, 2005\nDate: ${today}\n\nTo,\nThe Public Information Officer (PIO),\n${route.authority}\n\nApplicant Details:\nName: ${a.name}\nAddress: ${a.address}\n\nSubject: Statutory Information Request regarding Reference No. ${a.refNo} (${route.label})\n\nSir/Madam,\n\nI, ${a.name}, being a citizen of India, submit that Reference No. ${a.refNo}${altLine} was submitted on ${appliedReadable}. Despite a lapse of ${days} days, the matter currently stands at "${a.currentStatus}" without formal disposal.\n\nUnder Section 6(1) of the Right to Information Act, 2005, kindly furnish the following point-wise information:\n\n${numberedQueries}\n\nShould any part of this request pertain to another public authority, kindly transfer the same within 5 days under Section 6(3) of the Act under intimation to me.\n\n${feeLine}\n\nKindly supply the information within the mandatory 30-day period stipulated under Section 7(1) of the RTI Act, 2005.\n\nYours faithfully,\n\n${a.name}\n${a.address}`;
     }
   },
   {
     id: 'rti-first-appeal',
     category: 'RTI',
-    title: 'RTI First Appeal (no reply in 30 days)',
-    summary: 'PIO ignored your RTI for 30 days or gave an incomplete/evasive reply. Escalate under Sec 19(1).',
-    icon: 'gavel',
-    authority: 'First Appellate Authority (FAA) of the Department',
-    portalName: 'RTI First Appeal (rtionline.gov.in)',
+    title: 'RTI First Appeal (No Reply in 30 Days)',
+    summary: 'PIO ignored your RTI for 30+ days or gave an incomplete reply. Escalate under Section 19(1).',
+    authority: 'First Appellate Authority (FAA)',
+    portalName: 'rtionline.gov.in (Central) / FAA Speed Post (State)',
     portalUrl: 'https://rtionline.gov.in/appeal/firstAppeal.php',
     fee: '₹0 (No fee for Central First Appeal)',
     deadline: 'File within 30 days after PIO 30-day window expires',
     triggerDays: 30,
-    escalationRule: 'No decision from FAA in 30–45 days → File Second Appeal with Central/State Information Commission under Section 19(3).',
-    steps: [
-      'Verify that 30 days have passed since your original RTI filing date (or 30 days from receiving an unsatisfactory reply).',
-      'For Central Govt, submit online at rtionline.gov.in/appeal/firstAppeal.php (₹0 fee).',
-      'Attach a copy of your original RTI application and payment receipt.',
-      'FAA must pass a reasoned order within 30 days (max 45 days).'
+    escalationRule: 'No order from FAA in 30–45 days → File Second Appeal with Information Commission u/s 19(3).',
+    hasConcernMapper: true,
+    concernOptions: Object.entries(CONCERN_MAP).map(([id, c]) => ({ id, label: c.label, jurisdiction: c.jurisdiction })),
+    timingGate: {
+      question: 'Have 30 days passed since you filed the original RTI (or received an unsatisfactory reply)?',
+      yesLabel: 'Yes — 30+ days passed / unsatisfactory reply received',
+      noLabel: 'No — Filed less than 30 days ago',
+      blockWarning: 'Do NOT file a First Appeal yet! Under Section 7(1) of the RTI Act, the PIO has 30 full days to respond. Filing before Day 30 will be rejected as premature.',
+      altActionLabel: 'Track 30-day countdown in Tracker',
+      altActionTarget: 'tracker-view'
+    },
+    clausesLabel: 'Statutory Reliefs to Demand',
+    clauses: [
+      { id: 'sec76', label: 'Supply information FREE OF COST u/s 7(6) due to delay', checked: true, legalText: 'Direct the PIO to furnish complete point-wise information free of all copying charges in accordance with Section 7(6) of the RTI Act, 2005.' },
+      { id: 'sec72', label: 'Record deemed refusal u/s 7(2) & order compliance in 7 days', checked: true, legalText: 'Take formal cognizance of the deemed refusal under Section 7(2) and direct compliance within 7 days.' },
+      { id: 'hearing', label: 'Request personal / video hearing before disposal', checked: false, legalText: 'Grant an opportunity of hearing prior to passing a reasoned appellate order.' }
     ],
     questions: [
-      { key: 'name', label: 'Appellant Full Name', type: 'text', placeholder: 'e.g. Meera Nair', required: true },
-      { key: 'address', label: 'Postal Address & Contact', type: 'text', placeholder: 'e.g. 18 Indiranagar, Lucknow 226016', required: true },
-      { key: 'authority', label: 'Public Authority & PIO Designation', type: 'text', placeholder: 'e.g. CPIO, Ministry of Housing & Urban Affairs', required: true },
-      { key: 'rtiRef', label: 'Original RTI Registration No. & Date', type: 'text', placeholder: 'e.g. MOHUA/R/E/26/01422 dated 15 Oct 2026', required: true },
-      { key: 'ground', label: 'Ground of Appeal', type: 'select', options: ['No response received within 30 days', 'Incomplete / misleading information supplied', 'Information wrongly denied'], required: true },
-      { key: 'brief', label: 'Summary of Information & Relief Sought', type: 'textarea', placeholder: 'e.g. Direct the PIO to provide complete point-wise reply free of cost under Section 7(6).', required: true }
+      { key: 'name', label: 'Appellant Full Name', type: 'text', required: true },
+      { key: 'address', label: 'Postal Address & Phone/Email', type: 'text', required: true },
+      { key: 'rtiRef', label: 'Original RTI Registration / Speed Post No.', type: 'text', required: true },
+      { key: 'appliedDate', label: 'Original RTI Filing Date', type: 'date', required: true },
+      { key: 'ground', label: 'Ground of Appeal', type: 'select', options: ['No response received within statutory 30 days', 'Incomplete / misleading information supplied', 'Information wrongly denied without valid exemption'], required: true }
     ],
     demo: {
-      name: 'Meera Nair',
-      address: '18 Indiranagar, Lucknow 226016 | meera.nair@example.com',
-      authority: 'The First Appellate Authority, c/o CPIO, Dept. of Posts',
-      rtiRef: 'DPOST/R/E/26/00891 dated 14 October 2026',
-      ground: 'No response received within 30 days',
-      brief: 'More than 30 days have elapsed since filing the RTI seeking parcel inquiry and compensation status, with zero response from the PIO. Seeking direction to supply complete information free of cost under Section 7(6) of the RTI Act, 2005.'
+      concernId: 'rti-passport',
+      name: 'Rohan Mehta',
+      address: 'Sector F, Jankipuram, Lucknow 226021 | +91-9876543210',
+      rtiRef: 'MEAPD/R/E/26/01944',
+      appliedDate: '2026-11-05',
+      ground: 'No response received within statutory 30 days'
     },
-    buildDraft: (a) => {
+    resolveRouting: (ans) => {
+      const base = CONCERN_MAP[ans.concernId] || CONCERN_MAP['rti-passport'];
+      const isCentral = base.jurisdiction === 'Central Government';
+      const days = computeDaysSince(ans.appliedDate);
+      const faaName = `First Appellate Authority (FAA) — ${base.authority.replace(/^C?PIO,\s*/, '')}`;
+      return {
+        ...base,
+        authority: faaName,
+        fee: isCentral ? '₹0 (No fee for Central First Appeal)' : '₹0 (or State appeal rule)',
+        portalUrl: isCentral ? 'https://rtionline.gov.in/appeal/firstAppeal.php' : base.portalUrl,
+        steps: isCentral
+          ? [
+              `${days} days have elapsed since RTI ${ans.rtiRef || ''} (${formatDateReadable(ans.appliedDate)}) — you are eligible for First Appeal.`,
+              `Open rtionline.gov.in/appeal/firstAppeal.php and enter Registration No. "${ans.rtiRef || 'your RTI No.'}".`,
+              `Select Ground: "${ans.ground}" and paste the generated appeal text (₹0 fee applies).`,
+              `The FAA (${faaName}) must pass a reasoned order within 30 days.`
+            ]
+          : [
+              `${days} days have elapsed since your State RTI (${ans.rtiRef || ''}) — print this First Appeal addressed to ${faaName}.`,
+              `Attach photocopies of your original RTI application and Speed Post receipt dated ${formatDateReadable(ans.appliedDate)}.`,
+              `Send via Speed Post AD from ${ans.address || 'your Post Office'} and track the 30-day disposal window.`
+            ]
+      };
+    },
+    buildDraft: (a, sit, route) => {
       const today = formatToday();
-      return `FIRST APPEAL UNDER SECTION 19(1) OF THE RIGHT TO INFORMATION ACT, 2005\nDate: ${today}\n\nTo,\nThe First Appellate Authority (FAA),\n${a.authority}\n\nAppellant Details:\nName: ${a.name}\nAddress: ${a.address}\n\nSubject: First Appeal against RTI Application ${a.rtiRef}\n\nSir/Madam,\n\nI hereby prefer this First Appeal under Section 19(1) of the RTI Act, 2005 against the action/inaction of the Public Information Officer (PIO).\n\n1. Original RTI Reference: ${a.rtiRef}\n2. Ground of Appeal: ${a.ground}\n3. Facts & Relief Sought: ${a.brief}\n\nPrayer:\nKindly direct the concerned PIO to furnish the complete, certified, point-wise information immediately and free of any further copying charges in terms of Section 7(6) of the RTI Act, 2005.\n\nCopy of original RTI application is enclosed/referenced.\n\nYours faithfully,\n\n${a.name}\n${a.address}`;
+      const days = computeDaysSince(a.appliedDate);
+      const selected = (a.clauses && a.clauses.length) ? a.clauses : sit.clauses.filter((c) => c.checked).map((c) => c.id);
+      const prayers = sit.clauses.filter((c) => selected.includes(c.id)).map((c, i) => `${i + 1}. ${c.legalText}`).join('\n');
+      return `FIRST APPEAL UNDER SECTION 19(1) OF THE RIGHT TO INFORMATION ACT, 2005\nDate: ${today}\n\nTo,\nThe ${route.authority}\n\nAppellant:\n${a.name}\n${a.address}\n\nSubject: First Appeal against RTI ${a.rtiRef} (${route.label})\n\nSir/Madam,\n\nI hereby prefer this First Appeal under Section 19(1) of the RTI Act, 2005.\n\n1. Original RTI Reference: ${a.rtiRef} (filed on ${formatDateReadable(a.appliedDate)}; ${days} days elapsed).\n2. Statutory Ground: ${a.ground}.\n\nPrayer:\n${prayers}\n\nA copy of the original RTI application is enclosed/referenced.\n\nYours faithfully,\n\n${a.name}\n${a.address}`;
+    }
+  },
+  {
+    id: 'consumer-refund',
+    category: 'Consumer',
+    title: 'Stage 1: Company Grievance Notice (15-Day Demand)',
+    summary: 'Start here first: send a formal 15-day notice to the seller’s Grievance Officer before approaching NCH or Consumer Court.',
+    authority: 'Seller / Platform Grievance Officer',
+    portalName: 'Email / Speed Post to Grievance Officer',
+    portalUrl: 'https://consumerhelpline.gov.in/',
+    fee: '₹0 (Direct notice)',
+    deadline: 'Give seller 15 days to resolve before escalating',
+    triggerDays: 15,
+    escalationRule: 'No refund after 15 days → Escalate to Stage 2 (NCH 1915 Mediation) or Stage 3 (e-Jagriti Consumer Commission).',
+    clausesLabel: 'Select what went wrong (we add matching Consumer Protection Act 2019 grounds)',
+    clauses: [
+      { id: 'undelivered', label: 'Order never delivered / unilaterally cancelled', checked: true, legalText: 'Failure to deliver paid goods within the promised timeline constitutes "deficiency in service" under Section 2(11) of the Consumer Protection Act, 2019.' },
+      { id: 'norefund', label: 'Refund due / promised but withheld', checked: true, legalText: 'Withholding a legitimate customer refund amounts to an "unfair trade practice" under Section 2(47) of the Consumer Protection Act, 2019.' },
+      { id: 'interest', label: 'Demand 12% interest & compensation if unpaid in 15 days', checked: true, legalText: 'Failure to refund within 15 days will constrain me to seek principal refund with 12% p.a. interest and litigation compensation.' }
+    ],
+    questions: [
+      { key: 'name', label: 'Your Full Name & City', type: 'text', required: true },
+      { key: 'address', label: 'Address & Phone/Email', type: 'text', required: true },
+      { key: 'company', label: 'Seller / Platform Name', type: 'text', required: true },
+      { key: 'orderRef', label: 'Order / Invoice Number', type: 'text', required: true },
+      { key: 'appliedDate', label: 'Order / Cancellation Date', type: 'date', required: true },
+      { key: 'amount', label: 'Amount Paid (₹)', type: 'text', required: true },
+      { key: 'ticketNo', label: 'Support Ticket / Email Ref', type: 'text', required: false }
+    ],
+    demo: {
+      name: 'Rohan Mehta, Lucknow',
+      address: 'Sector F, Jankipuram, Lucknow 226021 | +91-9876543210',
+      company: 'QuickKart Marketplace Pvt. Ltd.',
+      orderRef: 'ORD-883412',
+      appliedDate: '2026-11-25',
+      amount: '₹6,299',
+      ticketNo: 'TK-4410'
+    },
+    resolveRouting: (ans) => ({
+      authority: `${ans.company || 'Seller'} — Grievance Officer`,
+      portalName: 'Email / Speed Post to Grievance Officer',
+      portalUrl: 'https://consumerhelpline.gov.in/',
+      fee: '₹0 (Direct written notice)',
+      jurisdiction: 'Pre-Litigation Notice',
+      steps: [
+        `Find the official Grievance Officer email on ${ans.company || 'the seller'}’s "Contact / Grievance Redressal" page (mandatory under E-Commerce Rules, 2020).`,
+        `Send this notice demanding ${ans.amount || 'your refund'} for Order ${ans.orderRef || ''}${ans.ticketNo ? ` (citing Ticket #${ans.ticketNo})` : ''}.`,
+        `Save the sent-email PDF and wait 15 days from today (${formatToday()}).`,
+        `If ${ans.company || 'the seller'} does not credit ${ans.amount || 'the refund'} within 15 days, move to Stage 2 (NCH 1915) or Stage 3 (e-Jagriti).`
+      ]
+    }),
+    buildDraft: (a, sit) => {
+      const today = formatToday();
+      const days = computeDaysSince(a.appliedDate);
+      const selected = (a.clauses && a.clauses.length) ? a.clauses : sit.clauses.filter((c) => c.checked).map((c) => c.id);
+      const grounds = sit.clauses.filter((c) => selected.includes(c.id)).map((c, i) => `${i + 1}. ${c.legalText}`).join('\n');
+      const ticketNote = a.ticketNo ? ` (Support Ticket: ${a.ticketNo})` : '';
+      return `STATUTORY CONSUMER NOTICE (15-DAY PRE-LITIGATION DEMAND)\nDate: ${today}\n\nTo,\nThe Grievance Officer,\n${a.company}\n\nFrom:\n${a.name}\n${a.address}\n\nSubject: Statutory Demand for Refund of ${a.amount} — Order ${a.orderRef}\n\nSir/Madam,\n\nI placed Order ${a.orderRef} on ${formatDateReadable(a.appliedDate)} and paid ${a.amount} in full${ticketNote}. Despite ${days} days having elapsed, the matter remains unresolved.\n\nLegal Grounds under the Consumer Protection Act, 2019:\n${grounds}\n\nDemand:\nKindly credit the full refund of ${a.amount} to my original payment method within 15 (fifteen) days of this notice, failing which I shall escalate this dispute to the National Consumer Helpline (1915) and institute a formal complaint before the District Consumer Disputes Redressal Commission via e-Jagriti (e-jagriti.gov.in).\n\nSincerely,\n\n${a.name}\n${a.address}`;
+    }
+  },
+  {
+    id: 'consumer-nch',
+    category: 'Consumer',
+    title: 'Stage 2: National Consumer Helpline (1915 Mediation)',
+    summary: 'Non-litigation mediation portal (NOT a court case). Use after company support/notice fails.',
+    authority: 'National Consumer Helpline (Dept. of Consumer Affairs)',
+    portalName: 'NCH (consumerhelpline.gov.in / 1915)',
+    portalUrl: 'https://consumerhelpline.gov.in/',
+    fee: '₹0 (Free Govt Mediation)',
+    deadline: 'Companies typically respond within 15–30 days via NCH',
+    triggerDays: 21,
+    escalationRule: 'NCH is mediation only (non-binding). If company still refuses after 21 days → Move to Stage 3: file formal case on e-Jagriti.',
+    timingGate: {
+      question: 'Have you already contacted the company’s support or Grievance Officer first?',
+      yesLabel: 'Yes — Already raised ticket / sent notice to company',
+      noLabel: 'No — Haven’t written to the company yet',
+      blockWarning: 'Send the Stage 1 Written Notice to the Company Grievance Officer first so you have a ticket/notice proof to upload on NCH.',
+      altActionLabel: 'Switch to Stage 1 Company Notice',
+      altActionTarget: 'consumer-refund'
+    },
+    clausesLabel: 'Select Dispute Category for NCH Filing',
+    clauses: [
+      { id: 'ecom', label: 'E-Commerce non-delivery / refund delay', checked: true, legalText: 'Complaint pertains to deficiency in e-commerce service and violation of Consumer Protection (E-Commerce) Rules, 2020.' },
+      { id: 'warranty', label: 'Defective product / warranty repair denied', checked: false, legalText: 'Complaint pertains to defective goods and refusal to honour valid manufacturer warranty.' }
+    ],
+    questions: [
+      { key: 'name', label: 'Complainant Full Name', type: 'text', required: true },
+      { key: 'address', label: 'City, State & Mobile', type: 'text', required: true },
+      { key: 'company', label: 'Company / Brand Name', type: 'text', required: true },
+      { key: 'orderRef', label: 'Order / Ticket Reference', type: 'text', required: true },
+      { key: 'appliedDate', label: 'Date of Purchase / Incident', type: 'date', required: true },
+      { key: 'amount', label: 'Disputed Amount (₹)', type: 'text', required: true }
+    ],
+    demo: {
+      name: 'Rohan Mehta',
+      address: 'Lucknow, Uttar Pradesh | +91-9876543210',
+      company: 'QuickKart Marketplace Pvt. Ltd.',
+      orderRef: 'ORD-883412 / TK-4410',
+      appliedDate: '2026-11-15',
+      amount: '₹6,299'
+    },
+    resolveRouting: (ans) => ({
+      authority: 'National Consumer Helpline (NCH 1915)',
+      portalName: 'consumerhelpline.gov.in',
+      portalUrl: 'https://consumerhelpline.gov.in/',
+      fee: '₹0 (Free Mediation)',
+      jurisdiction: 'Pre-Litigation Mediation',
+      steps: [
+        `Note: NCH (1915) is a FREE mediation desk, NOT a Consumer Court.`,
+        `Call 1915 or log in at consumerhelpline.gov.in → Register Grievance against "${ans.company || 'Company'}".`,
+        `Enter disputed value "${ans.amount || ''}", reference "${ans.orderRef || ''}", and paste the generated summary.`,
+        `Upload your invoice and prior notice/ticket proof; if unresolved in 21 days, escalate to Stage 3 (e-Jagriti).`
+      ]
+    }),
+    buildDraft: (a, sit) => {
+      const days = computeDaysSince(a.appliedDate);
+      const selected = (a.clauses && a.clauses.length) ? a.clauses : sit.clauses.filter((c) => c.checked).map((c) => c.id);
+      const nature = sit.clauses.filter((c) => selected.includes(c.id)).map((c) => c.legalText).join(' ');
+      return `NCH GRIEVANCE SUMMARY (FOR consumerhelpline.gov.in / 1915)\n\nComplainant: ${a.name} (${a.address})\nOpposite Company: ${a.company}\nReference / Ticket: ${a.orderRef}\nIncident Date: ${formatDateReadable(a.appliedDate)} (${days} days ago)\nDisputed Value: ${a.amount}\n\nSummary for NCH Portal:\n${nature} Despite prior follow-up (${a.orderRef}), ${a.company} has failed to resolve the grievance or credit ${a.amount}. Seeking NCH mediation for immediate refund/resolution prior to formal District Commission filing.`;
+    }
+  },
+  {
+    id: 'consumer-ejagriti',
+    category: 'Consumer',
+    title: 'Stage 3: District Consumer Commission (e-Jagriti)',
+    summary: 'Formal Consumer Court case filing (binding order + compensation). Only use AFTER 15-day notice / NCH fails.',
+    authority: 'District Consumer Disputes Redressal Commission (e-Jagriti)',
+    portalName: 'e-Jagriti (e-jagriti.gov.in)',
+    portalUrl: 'https://e-jagriti.gov.in/',
+    fee: '₹0 (Nil) for claims up to ₹5 lakh',
+    deadline: 'Within 2 years from cause of action (Sec 69, CPA 2019)',
+    triggerDays: 21,
+    escalationRule: 'District Commission orders are legally binding; appealable within 30 days to State Commission.',
+    timingGate: {
+      question: 'Have you already sent a 15-day written notice (or tried NCH 1915) and received no resolution?',
+      yesLabel: 'Yes — 15+ days passed after notice / NCH failed',
+      noLabel: 'No — I haven’t sent a notice or waited 15 days yet',
+      blockWarning: 'Do NOT file on e-Jagriti yet! e-Jagriti is a formal Consumer Court filing. First send a 15-day written notice to the company (or try NCH 1915) — otherwise your complaint lacks prior demand proof.',
+      altActionLabel: 'Go to Stage 1 Written Notice',
+      altActionTarget: 'consumer-refund'
+    },
+    clausesLabel: 'Prayers / Compensation to Claim Before Commission',
+    clauses: [
+      { id: 'principal', label: 'Full refund / replacement of disputed amount', checked: true, legalText: 'Direct the Opposite Party to refund the full paid consideration with 12% p.a. interest from the date of payment.' },
+      { id: 'agony', label: 'Compensation for mental agony & harassment', checked: true, legalText: 'Award ₹10,000/- as compensation for mental agony, harassment, and financial inconvenience caused to the Complainant.' },
+      { id: 'costs', label: 'Litigation & documentation costs', checked: true, legalText: 'Award ₹5,000/- towards litigation and documentation expenses.' }
+    ],
+    questions: [
+      { key: 'name', label: 'Complainant Full Name & City', type: 'text', required: true },
+      { key: 'address', label: 'Address & Phone/Email', type: 'text', required: true },
+      { key: 'oppositeParty', label: 'Opposite Party (Company Name)', type: 'text', required: true },
+      { key: 'invoice', label: 'Invoice / Order No.', type: 'text', required: true },
+      { key: 'appliedDate', label: 'Date of Purchase / Cause of Action', type: 'date', required: true },
+      { key: 'amount', label: 'Principal Claim Amount (₹)', type: 'text', required: true }
+    ],
+    demo: {
+      name: 'Priya Verma, Lucknow',
+      address: '14 Gomti Nagar, Lucknow 226010 | +91-9811223344',
+      oppositeParty: 'VoltEdge Appliances India Pvt. Ltd.',
+      invoice: 'Inv #VE-9041',
+      appliedDate: '2026-10-15',
+      amount: '₹36,900'
+    },
+    resolveRouting: (ans) => {
+      const numAmt = parseNumericAmount(ans.amount);
+      const feeMsg = numAmt > 500000
+        ? `Your claim (${ans.amount}) exceeds ₹5 lakh — standard Consumer Commission slab fee applies on e-Jagriti.`
+        : `For your claim of ${ans.amount || 'under ₹5 lakh'}, the e-Jagriti filing fee is ₹0 (Nil).`;
+      return {
+        authority: 'District Consumer Disputes Redressal Commission',
+        portalName: 'e-Jagriti (e-jagriti.gov.in)',
+        portalUrl: 'https://e-jagriti.gov.in/',
+        fee: numAmt > 500000 ? 'Slab fee (> ₹5L claim)' : '₹0 (Nil) up to ₹5 lakh',
+        jurisdiction: 'Formal Consumer Court',
+        steps: [
+          `Log in at e-jagriti.gov.in (replaced e-Daakhil) using your Aadhaar-linked mobile.`,
+          `Select your District Commission based on "${ans.address || 'your residence'}" (u/s 34(2)(d) CPA 2019) and add "${ans.oppositeParty || 'Opposite Party'}".`,
+          `Upload this Complaint PDF, ${ans.invoice || 'Invoice'}, Payment Proof, and your 15-day Notice as Exhibits.`,
+          feeMsg
+        ]
+      };
+    },
+    buildDraft: (a, sit) => {
+      const today = formatToday();
+      const days = computeDaysSince(a.appliedDate);
+      const selected = (a.clauses && a.clauses.length) ? a.clauses : sit.clauses.filter((c) => c.checked).map((c) => c.id);
+      const prayers = sit.clauses.filter((c) => selected.includes(c.id)).map((c, i) => `(${String.fromCharCode(97 + i)}) ${c.legalText}`).join('\n');
+      return `BEFORE THE DISTRICT CONSUMER DISPUTES REDRESSAL COMMISSION\n(Filed via e-Jagriti Portal — Section 35, Consumer Protection Act, 2019)\nDate: ${today}\n\nComplainant:\n${a.name}\n${a.address}\n\nVERSUS\n\nOpposite Party:\n${a.oppositeParty}\n\nCOMPLAINT UNDER SECTION 35 OF THE CONSUMER PROTECTION ACT, 2019\n\n1. Cause of Action: The Complainant paid ${a.amount} against ${a.invoice} dated ${formatDateReadable(a.appliedDate)}. Despite ${days} days and prior written demand, the Opposite Party failed to redress the grievance.\n2. Territorial Jurisdiction: This Hon'ble Commission has jurisdiction under Section 34(2)(d) as the Complainant resides/works within its territorial limits.\n3. Statutory Violation: The Opposite Party's conduct constitutes "deficiency in service" (Section 2(11)) and "unfair trade practice" (Section 2(47)).\n4. Limitation: Filed well within the 2-year limitation period under Section 69.\n\nPrayer:\nIt is respectfully prayed that this Hon'ble Commission direct the Opposite Party to:\n${prayers}\n\nComplainant\n${a.name}`;
+    }
+  },
+  {
+    id: 'govt-passport',
+    category: 'Govt Services',
+    title: 'Passport Delayed — CPGRAMS Grievance',
+    summary: 'File an official Ministry of External Affairs grievance on CPGRAMS when your passport is stuck beyond normal timeline.',
+    authority: 'Ministry of External Affairs (CPV Division) via CPGRAMS',
+    portalName: 'CPGRAMS (pgportal.gov.in)',
+    portalUrl: 'https://pgportal.gov.in/',
+    fee: '₹0 (Free)',
+    deadline: '21-day resolution target on CPGRAMS',
+    triggerDays: 21,
+    escalationRule: 'No resolution in 21 days on CPGRAMS → File Appeal to Nodal Appellate Authority within 30 days of closure.',
+    clausesLabel: 'Select exact stage where your passport is stuck',
+    clauses: [
+      { id: 'pv_done', label: 'Police verification completed, stuck at RPO review', checked: true, legalText: 'Police verification has already been completed, yet the file remains pending under RPO review without any adverse communication.' },
+      { id: 'pv_pending', label: 'Police verification pending > 21 days', checked: false, legalText: 'Police verification has remained pending beyond 21 days without scheduled visit or status update.' },
+      { id: 'urgent', label: 'Urgent employment / travel timeline', checked: true, legalText: 'Applicant has an imminent travel/employment commitment and requests priority clearance and dispatch.' }
+    ],
+    questions: [
+      { key: 'name', label: 'Applicant Full Name', type: 'text', required: true },
+      { key: 'address', label: 'Address & Phone/Email', type: 'text', required: true },
+      { key: 'fileNo', label: 'Passport File Number', type: 'text', required: true },
+      { key: 'appliedDate', label: 'Application Date at PSK', type: 'date', required: true },
+      { key: 'rpoCity', label: 'PSK / RPO City', type: 'text', required: true }
+    ],
+    demo: {
+      name: 'Rohan Kulkarni',
+      address: 'Aliganj, Lucknow 226024 | +91-9839012345',
+      fileNo: 'LK1068845129026',
+      appliedDate: '2026-11-02',
+      rpoCity: 'PSK Lucknow (RPO Lucknow)'
+    },
+    resolveRouting: (ans) => ({
+      authority: 'Ministry of External Affairs (CPV Division)',
+      portalName: 'CPGRAMS (pgportal.gov.in)',
+      portalUrl: 'https://pgportal.gov.in/',
+      fee: '₹0 (Free)',
+      jurisdiction: 'Central Govt Grievance',
+      steps: [
+        `Open pgportal.gov.in and sign in with your mobile/email.`,
+        `Select Ministry: "External Affairs" → Category: "Passport Related" → Office: "${ans.rpoCity || 'Your RPO'}".`,
+        `Enter Passport File No. "${ans.fileNo || ''}" (pending ${computeDaysSince(ans.appliedDate)} days) and paste the generated grievance.`,
+        `Upload your PSK acknowledgement PDF and save the CPGRAMS Registration No. (21-day target).`
+      ]
+    }),
+    buildDraft: (a, sit) => {
+      const today = formatToday();
+      const days = computeDaysSince(a.appliedDate);
+      const selected = (a.clauses && a.clauses.length) ? a.clauses : sit.clauses.filter((c) => c.checked).map((c) => c.id);
+      const points = sit.clauses.filter((c) => selected.includes(c.id)).map((c, i) => `${i + 1}. ${c.legalText}`).join('\n');
+      return `CPGRAMS PUBLIC GRIEVANCE — MINISTRY OF EXTERNAL AFFAIRS\nDate: ${today}\n\nTo,\nThe Regional Passport Officer / Public Grievance Officer,\nMinistry of External Affairs (CPV Division)\n\nApplicant:\n${a.name}\n${a.address}\n\nSubject: Expedited Clearance of Delayed Passport File No. ${a.fileNo}\n\nSir/Madam,\n\nI applied for my passport on ${formatDateReadable(a.appliedDate)} at ${a.rpoCity} (File No. ${a.fileNo}). ${days} days have elapsed since submission.\n\nStatus & Grounds:\n${points}\n\nKindly review the file on priority, notify me immediately if any clarification is required, and expedite passport printing and dispatch.\n\nSincerely,\n\n${a.name}\n${a.address}`;
     }
   },
   {
     id: 'bank-ombudsman',
     category: 'Banking/UPI',
-    title: 'Failed UPI / ATM or unauthorised bank debit',
-    summary: 'Bank failed to reverse a failed transaction or ignored your dispute for 30 days.',
-    icon: 'landmark',
-    authority: 'Bank Grievance Cell → RBI Integrated Ombudsman (CMS)',
+    title: 'Failed UPI / ATM Dispute — RBI Ombudsman',
+    summary: 'Escalate free to the RBI Integrated Ombudsman (only AFTER 30 days of complaining to your bank).',
+    authority: 'RBI Integrated Ombudsman (RB-IOS 2026)',
     portalName: 'RBI CMS Portal (cms.rbi.org.in)',
     portalUrl: 'https://cms.rbi.org.in/',
-    fee: '₹0 (Free — no lawyer or agent needed)',
-    deadline: 'Wait 30 days for bank reply; file with RBI within 90 days (RB-IOS 2026)',
+    fee: '₹0 (Free)',
+    deadline: 'File within 90 days after bank’s 30-day reply window',
     triggerDays: 30,
-    escalationRule: 'No/unsatisfactory reply from bank in 30 days → File free at cms.rbi.org.in within 90 days (up to ₹30 lakh loss + ₹3 lakh harassment compensation).',
-    steps: [
-      'First lodge a written complaint with your bank/payment app and note the ticket number.',
-      'For failed UPI/ATM transactions, RBI mandates auto-reversal in T+1 to T+5 days with ₹100/day delay compensation.',
-      'If unresolved after 30 days (or unsatisfactory reply), file free at cms.rbi.org.in (or call 14448) within 90 days.',
-      'Attach bank statement, UTR/transaction ID, and copy of your bank complaint.'
+    escalationRule: 'RBI Ombudsman award is appealable within 30 days; failed ATM/UPI TAT compensation is ₹100/day.',
+    timingGate: {
+      question: 'Have you already filed a written complaint with your bank and waited 30 days?',
+      yesLabel: 'Yes — Bank complaint is 30+ days old (or rejected)',
+      noLabel: 'No — Haven’t waited 30 days after bank complaint yet',
+      blockWarning: 'Do NOT file on RBI CMS yet! Under the RBI Integrated Ombudsman Scheme, you MUST first complain to your bank and wait 30 days. Filing early will be auto-closed.',
+      altActionLabel: 'Check Official Portals Guide',
+      altActionTarget: 'portals-view'
+    },
+    clausesLabel: 'Select transaction failure type (auto-adds RBI TAT rule)',
+    clauses: [
+      { id: 'upi_p2p', label: 'Failed UPI / IMPS transfer (T+1 auto-reversal rule)', checked: false, legalText: 'Under RBI Harmonisation of TAT Directions, failed UPI/IMPS P2P transactions must be auto-reversed by T+1 day, failing which ₹100/day compensation applies.' },
+      { id: 'atm_card', label: 'Failed ATM / Merchant UPI / Card debit (T+5 rule)', checked: true, legalText: 'Under RBI Harmonisation of TAT Directions, failed ATM/card/merchant debits must be auto-reversed within T+5 days, failing which ₹100/day delay compensation is payable.' },
+      { id: 'unauth', label: 'Unauthorised debit / Zero-liability claim', checked: false, legalText: 'Claim zero/limited customer liability under RBI Circular DBR.No.Leg.BC.78/09.07.005/2017-18 for prompt reporting.' }
     ],
     questions: [
-      { key: 'name', label: 'Account Holder Name', type: 'text', placeholder: 'e.g. Vikram Joshi', required: true },
-      { key: 'address', label: 'Address & Registered Mobile/Email', type: 'text', placeholder: 'e.g. Indore 452001 | +91-9893011223', required: true },
-      { key: 'bank', label: 'Bank / Payment App Name', type: 'text', placeholder: 'e.g. State Bank of India / PayApp', required: true },
-      { key: 'utr', label: 'Transaction UTR / Ref No. & Date', type: 'text', placeholder: 'e.g. UTR 630119884210 dated 04 Nov 2026', required: true },
-      { key: 'amount', label: 'Disputed Amount (₹)', type: 'text', placeholder: 'e.g. ₹12,500', required: true },
-      { key: 'details', label: 'Dispute Details & Prior Ticket No.', type: 'textarea', placeholder: 'e.g. Amount debited during failed UPI merchant payment; not reversed in T+5 days. Bank ticket #BNK-9921 pending.', required: true }
+      { key: 'name', label: 'Account Holder Name', type: 'text', required: true },
+      { key: 'address', label: 'Address & Registered Mobile/Email', type: 'text', required: true },
+      { key: 'bank', label: 'Bank / Payment App Name', type: 'text', required: true },
+      { key: 'utr', label: 'UTR / Transaction ID', type: 'text', required: true },
+      { key: 'appliedDate', label: 'Bank Complaint Date (30+ days ago)', type: 'date', required: true },
+      { key: 'amount', label: 'Disputed Amount (₹)', type: 'text', required: true },
+      { key: 'ticketNo', label: 'Bank Complaint Ticket No.', type: 'text', required: false }
     ],
     demo: {
       name: 'Vikram Joshi',
       address: '45 Vijay Nagar, Indore 452010 | +91-9893011223',
-      bank: 'ABC National Bank (Principal Nodal Officer)',
-      utr: 'UTR 631209441822 dated 01 November 2026',
+      bank: 'ABC National Bank',
+      utr: 'UTR 631209441822',
+      appliedDate: '2026-11-02',
       amount: '₹15,000',
-      details: 'ATM cash withdrawal failed (cash not dispensed) yet ₹15,000 was debited. Auto-reversal did not happen within T+5 days. Complaint #BNK-55410 filed on 02 Nov 2026 remains unresolved.'
+      ticketNo: 'BNK-55410'
     },
-    buildDraft: (a) => {
+    resolveRouting: (ans) => ({
+      authority: 'RBI Integrated Ombudsman (RB-IOS 2026)',
+      portalName: 'RBI CMS (cms.rbi.org.in)',
+      portalUrl: 'https://cms.rbi.org.in/',
+      fee: '₹0 (Free)',
+      jurisdiction: 'Banking Ombudsman',
+      steps: [
+        `Your complaint to ${ans.bank || 'your bank'} is ${computeDaysSince(ans.appliedDate)} days old — eligible for RBI Ombudsman.`,
+        `Open cms.rbi.org.in → Click "File a Complaint" → Select Regulated Entity: "${ans.bank || 'Your Bank'}".`,
+        `Enter UTR "${ans.utr || ''}", disputed amount ${ans.amount || ''}${ans.ticketNo ? `, and Bank Ticket #${ans.ticketNo}` : ''}, then paste the generated statement.`,
+        `Attach your bank statement & complaint screenshot; RBI helpline 14448 is available if needed.`
+      ]
+    }),
+    buildDraft: (a, sit) => {
       const today = formatToday();
-      return `FORMAL BANKING GRIEVANCE / RBI OMBUDSMAN ESCALATION\nDate: ${today}\n\nTo,\nThe Principal Nodal Officer,\n${a.bank}\n(For escalation to RBI Integrated Ombudsman at cms.rbi.org.in if unresolved in 30 days)\n\nComplainant:\n${a.name}\n${a.address}\n\nSubject: Non-Reversal / Deficiency in Service for Transaction ${a.utr} (Amount: ${a.amount})\n\nSir/Madam,\n\nI am writing to escalate a formal grievance regarding the disputed transaction ${a.utr} for ${a.amount}.\n\n1. Facts: ${a.details}\n2. Regulatory Mandate: As per RBI Turn Around Time (TAT) directions, failed ATM/card/merchant transactions must be auto-reversed within T+5 days (T+1 for UPI P2P/IMPS), failing which compensation of ₹100 per day of delay is payable to the customer.\n3. Relief Claimed: Immediate credit/reversal of ${a.amount} along with applicable RBI delay compensation.\n\nIf a satisfactory resolution is not received within 30 days from my initial complaint, I shall escalate this matter to the Reserve Bank Integrated Ombudsman Scheme via https://cms.rbi.org.in.\n\nSincerely,\n\n${a.name}\n${a.address}`;
+      const days = computeDaysSince(a.appliedDate);
+      const selected = (a.clauses && a.clauses.length) ? a.clauses : sit.clauses.filter((c) => c.checked).map((c) => c.id);
+      const rules = sit.clauses.filter((c) => selected.includes(c.id)).map((c, i) => `${i + 1}. ${c.legalText}`).join('\n');
+      const ticketNote = a.ticketNo ? ` (Bank Ticket: ${a.ticketNo})` : '';
+      return `COMPLAINT TO THE RESERVE BANK INTEGRATED OMBUDSMAN (cms.rbi.org.in)\nDate: ${today}\n\nAgainst: ${a.bank}\nComplainant: ${a.name}, ${a.address}\n\nSubject: Non-Reversal of ${a.amount} (Ref: ${a.utr}) & Claim for RBI Delay Compensation\n\nSir/Madam,\n\n1. Prior Bank Complaint: I lodged a written complaint with ${a.bank}${ticketNote} on ${formatDateReadable(a.appliedDate)} regarding transaction ${a.utr} (${a.amount}). ${days} days have elapsed without resolution.\n2. Applicable RBI Mandate:\n${rules}\n\nPrayer:\nKindly direct ${a.bank} to immediately credit ${a.amount} along with statutory ₹100/day delay compensation from expiry of the prescribed TAT till actual credit.\n\nComplainant\n${a.name}`;
     }
   }
+];
+
+const PORTALS = [
+  { name: 'RTI Online (Central Govt Only)', url: 'https://rtionline.gov.in/', desc: 'Use ONLY for Central Ministries (Passport, Railways, Income Tax). Fee: ₹10 (First Appeal ₹0). Does NOT cover municipal/state offices.' },
+  { name: 'National Consumer Helpline (1915 Mediation)', url: 'https://consumerhelpline.gov.in/', desc: 'Free non-litigation mediation desk. Use AFTER company support fails, BEFORE going to Consumer Court.' },
+  { name: 'e-Jagriti (Consumer Commissions — Formal Case)', url: 'https://e-jagriti.gov.in/', desc: 'Formal court filing before District/State Consumer Commission (replaced e-Daakhil). Fee: ₹0 up to ₹5 lakh. Use AFTER 15-day notice.' },
+  { name: 'CPGRAMS (Central Public Grievances)', url: 'https://pgportal.gov.in/', desc: 'Escalate delayed passports, railways, and central govt services (21-day DARPG resolution target).' },
+  { name: 'RBI Complaint Management System (CMS)', url: 'https://cms.rbi.org.in/', desc: 'Escalate unresolved bank, UPI, or ATM disputes ONLY after waiting 30 days from your bank complaint (₹0 fee).' }
 ];

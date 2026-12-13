@@ -1,6 +1,32 @@
-// NyayaDesk — Application State, UI Rendering, PDF Export & Follow-Up Tracker
+// NyayaDesk — State, Themes, Landing Page, Account Menu, Mandatory Validation, PDF Export & Follow-Up Tracker
 
-const STORAGE_KEY = 'nyayadesk_tracker_v1';
+const THEMES = {
+  teal: { header: '#0b2e3a', sidebar: '#0f3846', from: '#0b2e3a', via: '#114657', to: '#175b70', accent: '#d96b43', navActive: '#0f766e', bg: '#f4f7f9' },
+  indigo: { header: '#1e1b4b', sidebar: '#26235c', from: '#1e1b4b', via: '#312e81', to: '#3730a3', accent: '#d97706', navActive: '#4338ca', bg: '#f5f6fb' },
+  emerald: { header: '#064e3b', sidebar: '#065f46', from: '#064e3b', via: '#047857', to: '#0f766e', accent: '#e11d48', navActive: '#059669', bg: '#f2f8f5' },
+  charcoal: { header: '#18181b', sidebar: '#27272a', from: '#18181b', via: '#27272a', to: '#3f3f46', accent: '#dc2626', navActive: '#b91c1c', bg: '#f6f6f7' }
+};
+
+function applyTheme(themeId) {
+  const t = THEMES[themeId] || THEMES.teal;
+  const root = document.documentElement.style;
+  root.setProperty('--nd-header', t.header);
+  root.setProperty('--nd-sidebar', t.sidebar);
+  root.setProperty('--nd-hero-from', t.from);
+  root.setProperty('--nd-hero-via', t.via);
+  root.setProperty('--nd-hero-to', t.to);
+  root.setProperty('--nd-accent', t.accent);
+  root.setProperty('--nd-nav-active', t.navActive);
+  root.setProperty('--nd-bg', t.bg);
+}
+
+const STORAGE_KEY = 'nyayadesk_tracker_v2';
+const ACCOUNT_KEY = 'nyayadesk_account_v1';
+
+const DEMO_ACCOUNTS = [
+  { name: 'Citizen User', role: 'Citizen Account', address: 'Lucknow, Uttar Pradesh' },
+  { name: 'Legal Aid Desk', role: 'Secondary Profile', address: 'New Delhi, India' }
+];
 
 function daysAgoISO(n) {
   const d = new Date();
@@ -8,7 +34,17 @@ function daysAgoISO(n) {
   return d.toISOString().slice(0, 10);
 }
 
+function loadAccount() {
+  try {
+    const raw = localStorage.getItem(ACCOUNT_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch (e) {}
+  return { ...DEMO_ACCOUNTS[0], tone: 'Formal Legal', theme: 'teal', accountIndex: 0 };
+}
 
+function saveAccount(acc) {
+  try { localStorage.setItem(ACCOUNT_KEY, JSON.stringify(acc)); } catch (e) {}
+}
 
 function loadTracker() {
   try {
@@ -21,45 +57,46 @@ function loadTracker() {
   return [
     {
       id: 'sample-1',
-      situationId: 'rti-request',
+      situationId: 'rti-smart',
       title: 'RTI to RPO — Passport File Movement (Sample)',
-      authority: 'CPIO, Regional Passport Office',
+      authority: 'CPIO, Regional Passport Office (MEA)',
       portalUrl: 'https://rtionline.gov.in/',
       filingDate: daysAgoISO(32),
-      refNumber: 'RPO/R/E/26/00412',
+      refNumber: 'MEAPD/R/E/26/00412',
       status: 'Awaiting Reply',
       triggerDays: 30,
-      escalationText: 'No reply in 30 days → File First Appeal under Sec 19(1)'
+      escalationText: 'No reply in 30 days → File First Appeal u/s 19(1)'
     },
     {
       id: 'sample-2',
       situationId: 'consumer-refund',
-      title: 'Refund Notice — Undelivered Order #ORD-7712 (Sample)',
-      authority: 'National Consumer Helpline / e-Jagriti',
+      title: 'Stage 1 Notice — Refund #ORD-7712 (Sample)',
+      authority: 'Grievance Officer',
       portalUrl: 'https://e-jagriti.gov.in/',
       filingDate: daysAgoISO(9),
-      refNumber: 'NCH-1915-8821',
+      refNumber: 'TK-4410',
       status: 'Filed',
       triggerDays: 15,
-      escalationText: '15-day seller window → Escalate on e-Jagriti (₹0 fee up to ₹5L)'
+      escalationText: '15-day notice window → Escalate to NCH (1915) or e-Jagriti'
     }
   ];
 }
 
 function saveTracker(list) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-  } catch (e) {}
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(list)); } catch (e) {}
 }
 
 const state = {
-  view: 'drafter',
+  view: 'home',
   step: 1,
   category: 'All',
   search: '',
   selectedId: SITUATIONS[0].id,
   answers: {},
-  tracker: loadTracker()
+  timingEligible: 'yes',
+  tracker: loadTracker(),
+  account: loadAccount(),
+  accountModalMode: 'profile'
 };
 
 function showToast(msg) {
@@ -74,24 +111,48 @@ function getSelectedSituation() {
   return SITUATIONS.find((s) => s.id === state.selectedId) || SITUATIONS[0];
 }
 
+function getResolvedRouting(sit, ans) {
+  if (sit.resolveRouting) return sit.resolveRouting(ans);
+  return {
+    authority: sit.authority,
+    portalName: sit.portalName,
+    portalUrl: sit.portalUrl,
+    fee: sit.fee,
+    steps: sit.steps,
+    jurisdiction: sit.category
+  };
+}
+
+function renderAccountUI() {
+  const a = state.account;
+  const initials = (a.name || 'GU').split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+  document.getElementById('account-avatar').textContent = initials || 'ND';
+  document.getElementById('account-name').textContent = a.name || 'Guest User';
+  document.getElementById('account-role').textContent = a.role || 'Citizen Account';
+  document.getElementById('menu-account-name').textContent = a.name || 'Guest User';
+  document.getElementById('menu-account-city').textContent = a.address || 'No default address';
+  document.getElementById('active-tone-pill').textContent = `Tone: ${a.tone || 'Formal Legal'}`;
+  applyTheme(a.theme || 'teal');
+}
+
 function renderStepper() {
   const steps = [
     { num: 1, label: 'Pick Situation' },
-    { num: 2, label: 'Answer 6 Questions' },
-    { num: 3, label: 'Authority & PDF Draft' }
+    { num: 2, label: 'Eligibility & Facts' },
+    { num: 3, label: 'Authority & Draft' }
   ];
   const bar = document.getElementById('stepper-bar');
   bar.innerHTML = steps.map((s) => {
     const active = state.step === s.num;
     const done = state.step > s.num;
     const cls = active
-      ? 'bg-slate-900 text-white border-slate-900'
+      ? 'bg-[#0b2e3a] text-white border-[#0b2e3a]'
       : done
-        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+        ? 'bg-teal-50 text-teal-900 border-teal-200'
         : 'bg-slate-50 text-slate-500 border-slate-200';
     return `
       <button type="button" data-step="${s.num}" class="step-btn flex items-center gap-2.5 px-3 py-2.5 rounded-xl border text-left transition ${cls}">
-        <span class="w-6 h-6 rounded-full text-xs font-bold flex items-center justify-center shrink-0 ${active ? 'bg-amber-500 text-slate-950' : done ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-600'}">
+        <span class="w-6 h-6 rounded-full text-xs font-bold flex items-center justify-center shrink-0 ${active ? 'bg-[#d96b43] text-white' : done ? 'bg-teal-700 text-white' : 'bg-slate-200 text-slate-600'}">
           ${done ? '✓' : s.num}
         </span>
         <span class="text-xs sm:text-sm font-semibold truncate">${s.label}</span>
@@ -111,11 +172,11 @@ function renderStepper() {
 }
 
 function renderStep1() {
-  const cats = ['All', 'Consumer', 'RTI', 'Govt Services', 'Banking/UPI'];
+  const cats = ['All', 'RTI', 'Consumer', 'Govt Services', 'Banking/UPI'];
   const filterEl = document.getElementById('category-filters');
   filterEl.innerHTML = cats.map((c) => {
     const active = state.category === c;
-    return `<button type="button" data-cat="${c}" class="cat-btn px-3.5 py-1.5 rounded-full text-xs font-semibold border transition ${active ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-300 hover:border-slate-400'}">${c}</button>`;
+    return `<button type="button" data-cat="${c}" class="cat-btn px-3.5 py-1.5 rounded-full text-xs font-semibold border transition ${active ? 'bg-[#0b2e3a] text-white border-[#0b2e3a]' : 'bg-white text-slate-600 border-slate-300 hover:border-teal-600'}">${c}</button>`;
   }).join('');
 
   filterEl.querySelectorAll('.cat-btn').forEach((btn) => {
@@ -134,23 +195,23 @@ function renderStep1() {
 
   const grid = document.getElementById('situation-grid');
   if (!filtered.length) {
-    grid.innerHTML = `<div class="col-span-full bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">No matching situation found. Try clearing your search or category filter.</div>`;
+    grid.innerHTML = `<div class="col-span-full bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">No matching situation found.</div>`;
     return;
   }
 
   grid.innerHTML = filtered.map((s) => `
-    <button type="button" data-id="${s.id}" class="sit-card text-left bg-white rounded-2xl border border-slate-200 p-5 hover:border-amber-500 hover:shadow-md transition flex flex-col justify-between gap-4 group">
+    <button type="button" data-id="${s.id}" class="sit-card text-left bg-white rounded-2xl border border-slate-200 p-5 hover:border-teal-600 hover:shadow-md transition flex flex-col justify-between gap-4 group">
       <div>
         <div class="flex items-center justify-between gap-2 mb-3">
-          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700">${s.category}</span>
-          <span class="text-xs font-semibold text-emerald-700">${s.fee.split(' ')[0]}</span>
+          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-teal-50 text-teal-800 border border-teal-200">${s.category}</span>
+          <span class="text-xs font-semibold text-[#b44d28]">${s.fee.split(' ')[0]}</span>
         </div>
-        <h3 class="text-base font-bold text-slate-900 group-hover:text-amber-700 transition">${s.title}</h3>
+        <h4 class="text-base font-bold text-slate-900 group-hover:text-teal-800 transition">${s.title}</h4>
         <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">${s.summary}</p>
       </div>
       <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-slate-700">
         <span class="truncate pr-2">${s.portalName}</span>
-        <span class="text-amber-600 shrink-0">Start &rarr;</span>
+        <span class="text-teal-700 shrink-0">Start &rarr;</span>
       </div>
     </button>
   `).join('');
@@ -159,80 +220,208 @@ function renderStep1() {
     card.addEventListener('click', () => {
       state.selectedId = card.dataset.id;
       state.answers = {};
+      state.timingEligible = 'yes';
       state.step = 2;
       renderAll();
     });
   });
 }
 
+function updateLiveAuthorityBanner(sit) {
+  const banner = document.getElementById('live-authority-banner');
+  if (!sit.hasConcernMapper) {
+    banner.classList.add('hidden');
+    return;
+  }
+  const route = getResolvedRouting(sit, state.answers);
+  banner.classList.remove('hidden');
+  banner.innerHTML = `
+    <div>
+      <span class="font-bold text-teal-900">Auto-Matched Authority:</span>
+      <span class="text-teal-800 ml-1">${escapeHtml(route.authority)}</span>
+    </div>
+    <span class="px-2.5 py-0.5 rounded-full bg-white text-teal-900 font-semibold border border-teal-200">${escapeHtml(route.jurisdiction)} &bull; ${escapeHtml(route.fee)}</span>
+  `;
+}
+
 function renderStep2() {
   const sit = getSelectedSituation();
   document.getElementById('step2-title').textContent = sit.title;
-  document.getElementById('step2-subtitle').textContent = `Routes to: ${sit.authority} • Fee: ${sit.fee}`;
+  document.getElementById('step2-subtitle').textContent = sit.hasConcernMapper
+    ? 'Check your concern below — NyayaDesk auto-maps the exact authority & filing mode.'
+    : `Authority: ${sit.authority} • Fee: ${sit.fee}`;
+
+  const gateBox = document.getElementById('timing-gate-box');
+  if (sit.timingGate) {
+    const g = sit.timingGate;
+    const isBlocked = state.timingEligible === 'no';
+    gateBox.classList.remove('hidden');
+    gateBox.innerHTML = `
+      <div class="p-4 rounded-xl border ${isBlocked ? 'bg-rose-50 border-rose-300' : 'bg-slate-50 border-slate-200'} space-y-2.5">
+        <p class="text-xs font-bold text-slate-900">${g.question}</p>
+        <div class="flex flex-wrap gap-3">
+          <label class="flex items-center gap-2 text-xs font-medium text-slate-800 cursor-pointer">
+            <input type="radio" name="timingGate" value="yes" ${!isBlocked ? 'checked' : ''} class="text-teal-700 focus:ring-teal-600" />
+            <span>${g.yesLabel}</span>
+          </label>
+          <label class="flex items-center gap-2 text-xs font-medium text-slate-800 cursor-pointer">
+            <input type="radio" name="timingGate" value="no" ${isBlocked ? 'checked' : ''} class="text-rose-600 focus:ring-rose-500" />
+            <span>${g.noLabel}</span>
+          </label>
+        </div>
+        ${isBlocked ? `
+          <div class="mt-2 p-3 rounded-lg bg-white border border-rose-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <p class="text-xs text-rose-800 font-medium">${g.blockWarning}</p>
+            <button id="timing-alt-btn" type="button" class="px-3 py-1.5 rounded-lg bg-[#d96b43] text-white text-xs font-semibold hover:bg-[#b44d28] shrink-0">${g.altActionLabel} &rarr;</button>
+          </div>
+        ` : ''}
+      </div>
+    `;
+    gateBox.querySelectorAll('input[name="timingGate"]').forEach((r) => {
+      r.addEventListener('change', () => {
+        state.timingEligible = r.value;
+        renderStep2();
+      });
+    });
+    const altBtn = document.getElementById('timing-alt-btn');
+    if (altBtn) {
+      altBtn.addEventListener('click', () => {
+        if (g.altActionTarget === 'tracker-view') {
+          state.view = 'tracker';
+        } else if (g.altActionTarget === 'portals-view') {
+          state.view = 'portals';
+        } else {
+          state.selectedId = g.altActionTarget;
+          state.timingEligible = 'yes';
+          state.step = 2;
+        }
+        renderAll();
+      });
+    }
+    document.getElementById('generate-draft-btn').disabled = isBlocked;
+    document.getElementById('generate-draft-btn').classList.toggle('opacity-50', isBlocked);
+    document.getElementById('generate-draft-btn').classList.toggle('cursor-not-allowed', isBlocked);
+  } else {
+    gateBox.classList.add('hidden');
+    document.getElementById('generate-draft-btn').disabled = false;
+    document.getElementById('generate-draft-btn').classList.remove('opacity-50', 'cursor-not-allowed');
+  }
+
+  const concernBox = document.getElementById('concern-mapper-box');
+  if (sit.hasConcernMapper) {
+    if (!state.answers.concernId) state.answers.concernId = sit.concernOptions[0].id;
+    concernBox.classList.remove('hidden');
+    concernBox.innerHTML = `
+      <label class="block text-xs font-bold text-slate-800">Select Your Concern (We Auto-Map the Exact Authority) <span class="text-rose-600">*</span></label>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        ${sit.concernOptions.map((opt) => {
+          const checked = state.answers.concernId === opt.id;
+          return `
+            <label class="flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer transition ${checked ? 'bg-teal-50 border-teal-600 ring-1 ring-teal-600' : 'bg-slate-50/70 border-slate-200 hover:border-teal-400'}">
+              <input type="radio" name="concernId" value="${opt.id}" ${checked ? 'checked' : ''} class="mt-0.5 text-teal-700 focus:ring-teal-600" />
+              <div class="text-xs">
+                <p class="font-semibold text-slate-900">${opt.label}</p>
+                <p class="text-[11px] text-slate-500 mt-0.5">${opt.jurisdiction}</p>
+              </div>
+            </label>
+          `;
+        }).join('')}
+      </div>
+    `;
+    concernBox.querySelectorAll('input[name="concernId"]').forEach((r) => {
+      r.addEventListener('change', () => {
+        state.answers.concernId = r.value;
+        renderStep2();
+      });
+    });
+  } else {
+    concernBox.classList.add('hidden');
+  }
+
+  updateLiveAuthorityBanner(sit);
 
   const container = document.getElementById('questions-container');
   container.innerHTML = sit.questions.map((q) => {
     const val = state.answers[q.key] || '';
-    const span = q.type === 'textarea' ? 'md:col-span-2' : '';
-    if (q.type === 'textarea') {
-      return `
-        <div class="${span}">
-          <label class="block text-xs font-semibold text-slate-700 mb-1.5" for="q-${q.key}">${q.label}</label>
-          <textarea id="q-${q.key}" name="${q.key}" rows="3" required placeholder="${q.placeholder}" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500">${escapeHtml(val)}</textarea>
-        </div>
-      `;
-    }
+    const reqBadge = q.required
+      ? '<span class="text-rose-600 font-bold ml-0.5">*</span>'
+      : '<span class="text-slate-400 font-normal ml-1">(Optional)</span>';
     if (q.type === 'select') {
       return `
-        <div class="${span}">
-          <label class="block text-xs font-semibold text-slate-700 mb-1.5" for="q-${q.key}">${q.label}</label>
-          <select id="q-${q.key}" name="${q.key}" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-amber-500">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5" for="q-${q.key}">${q.label}${reqBadge}</label>
+          <select id="q-${q.key}" name="${q.key}" ${q.required ? 'required' : ''} class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-teal-600">
             ${q.options.map((o) => `<option value="${escapeHtml(o)}" ${val === o ? 'selected' : ''}>${escapeHtml(o)}</option>`).join('')}
           </select>
         </div>
       `;
     }
     return `
-      <div class="${span}">
-        <label class="block text-xs font-semibold text-slate-700 mb-1.5" for="q-${q.key}">${q.label}</label>
-        <input id="q-${q.key}" name="${q.key}" type="text" required value="${escapeHtml(val)}" placeholder="${q.placeholder}" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500" />
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1.5" for="q-${q.key}">${q.label}${reqBadge}</label>
+        <input id="q-${q.key}" name="${q.key}" type="${q.type}" ${q.required ? 'required' : ''} value="${escapeHtml(val)}" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600" />
+        <p class="field-error hidden text-[11px] text-rose-600 mt-1 font-medium">This mandatory field is required.</p>
       </div>
     `;
   }).join('');
+
+  const clausesBox = document.getElementById('clauses-box');
+  if (sit.clauses && sit.clauses.length) {
+    const selected = state.answers.clauses || sit.clauses.filter((c) => c.checked).map((c) => c.id);
+    state.answers.clauses = selected;
+    clausesBox.classList.remove('hidden');
+    clausesBox.innerHTML = `
+      <label class="block text-xs font-bold text-slate-800">${sit.clausesLabel}</label>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        ${sit.clauses.map((c) => {
+          const isChecked = selected.includes(c.id);
+          return `
+            <label class="flex items-start gap-2.5 p-2.5 rounded-xl border border-slate-200 bg-slate-50/70 hover:border-teal-500 cursor-pointer text-xs">
+              <input type="checkbox" name="clauses" value="${c.id}" ${isChecked ? 'checked' : ''} class="mt-0.5 rounded border-slate-300 text-teal-700 focus:ring-teal-600" />
+              <span class="text-slate-800 font-medium">${c.label}</span>
+            </label>
+          `;
+        }).join('')}
+      </div>
+    `;
+  } else {
+    clausesBox.classList.add('hidden');
+  }
 }
 
 function renderStep3() {
   const sit = getSelectedSituation();
-  const summary = document.getElementById('authority-summary');
-  summary.innerHTML = `
-    <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-      <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Right Authority &amp; Portal</p>
-      <p class="text-sm font-bold text-slate-900 mt-1">${sit.authority}</p>
-      <a href="${sit.portalUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 hover:underline mt-1.5">
-        Open ${sit.portalName} <i data-lucide="external-link" class="w-3 h-3"></i>
+  const route = getResolvedRouting(sit, state.answers);
+  document.getElementById('authority-summary').innerHTML = `
+    <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+      <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Exact Authority (${escapeHtml(route.jurisdiction)})</p>
+      <p class="text-sm font-bold text-slate-900 mt-1">${escapeHtml(route.authority)}</p>
+      <a href="${route.portalUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:underline mt-1.5">
+        ${escapeHtml(route.portalName)} <i data-lucide="external-link" class="w-3 h-3"></i>
       </a>
     </div>
-    <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+    <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
       <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Applicable Fee</p>
-      <p class="text-sm font-bold text-emerald-700 mt-1">${sit.fee}</p>
-      <p class="text-xs text-slate-500 mt-1">No middleman or lawyer required</p>
+      <p class="text-sm font-bold text-teal-700 mt-1">${escapeHtml(route.fee)}</p>
+      <p class="text-xs text-slate-500 mt-1">Customized to your selection</p>
     </div>
-    <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+    <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
       <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Statutory Deadline</p>
-      <p class="text-sm font-bold text-slate-900 mt-1">${sit.deadline}</p>
+      <p class="text-sm font-bold text-slate-900 mt-1">${escapeHtml(sit.deadline)}</p>
       <p class="text-xs text-slate-500 mt-1">Follow-up alert at Day ${sit.triggerDays}</p>
     </div>
   `;
 
-  document.getElementById('filing-steps-list').innerHTML = sit.steps.map((st, idx) => `
+  document.getElementById('filing-guide-heading').textContent = `Customized Filing Process (${route.jurisdiction})`;
+  document.getElementById('filing-steps-list').innerHTML = route.steps.map((st, idx) => `
     <li class="flex items-start gap-2.5">
-      <span class="w-5 h-5 rounded-full bg-slate-900 text-white text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">${idx + 1}</span>
-      <span>${st}</span>
+      <span class="w-5 h-5 rounded-full bg-[#0b2e3a] text-white text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">${idx + 1}</span>
+      <span>${escapeHtml(st)}</span>
     </li>
   `).join('');
 
   document.getElementById('escalation-rule-box').textContent = sit.escalationRule;
-  document.getElementById('printable-letter').textContent = sit.buildDraft(state.answers);
+  document.getElementById('printable-letter').textContent = sit.buildDraft(state.answers, sit, route);
 }
 
 function renderTracker() {
@@ -250,44 +439,43 @@ function renderTracker() {
   });
 
   document.getElementById('tracker-kpis').innerHTML = `
-    <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+    <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
       <p class="text-xs font-semibold text-slate-500">Total Tracked Cases</p>
       <p class="text-2xl font-bold text-slate-900 mt-1">${list.length}</p>
     </div>
-    <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+    <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
       <p class="text-xs font-semibold text-slate-500">Escalations / Appeals Due</p>
-      <p class="text-2xl font-bold ${actionDueCount > 0 ? 'text-amber-600' : 'text-emerald-600'} mt-1">${actionDueCount}</p>
+      <p class="text-2xl font-bold ${actionDueCount > 0 ? 'text-[#d96b43]' : 'text-teal-700'} mt-1">${actionDueCount}</p>
     </div>
-    <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+    <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
       <p class="text-xs font-semibold text-slate-500">Resolved Cases</p>
-      <p class="text-2xl font-bold text-emerald-700 mt-1">${list.filter((i) => i.status === 'Resolved').length}</p>
+      <p class="text-2xl font-bold text-teal-700 mt-1">${list.filter((i) => i.status === 'Resolved').length}</p>
     </div>
   `;
 
   const container = document.getElementById('tracker-list');
   if (!enriched.length) {
-    container.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">No tracked cases yet. Generate a draft or click "Log Existing Filing" to start tracking deadlines.</div>`;
+    container.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">No tracked cases yet.</div>`;
     return;
   }
 
   container.innerHTML = enriched.map((item) => {
     const badge = item.status === 'Resolved'
-      ? `<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">Resolved</span>`
+      ? `<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-teal-100 text-teal-800">Resolved</span>`
       : item.isActionDue
         ? `<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-100 text-rose-800">${item.daysElapsed}d elapsed &bull; Escalation Due!</span>`
         : `<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">${item.remaining}d left (Day ${item.daysElapsed}/${item.triggerDays})</span>`;
 
     return `
-      <div class="bg-white rounded-2xl border ${item.isActionDue ? 'border-rose-300' : 'border-slate-200'} p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div class="bg-white rounded-2xl border ${item.isActionDue ? 'border-rose-300' : 'border-slate-200'} p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div class="space-y-1.5">
           <div class="flex flex-wrap items-center gap-2">
             ${badge}
             <span class="text-xs text-slate-500">Filed: ${item.filingDate}${item.refNumber ? ' &bull; Ref: ' + escapeHtml(item.refNumber) : ''}</span>
           </div>
-          <h3 class="text-base font-bold text-slate-900">${escapeHtml(item.title)}</h3>
-          <p class="text-xs text-slate-600">${escapeHtml(item.authority)} &bull; <span class="font-medium text-amber-800">${escapeHtml(item.escalationText)}</span></p>
+          <h4 class="text-base font-bold text-slate-900">${escapeHtml(item.title)}</h4>
+          <p class="text-xs text-slate-600">${escapeHtml(item.authority)} &bull; <span class="font-medium text-[#b44d28]">${escapeHtml(item.escalationText)}</span></p>
         </div>
-
         <div class="flex flex-wrap items-center gap-2 shrink-0">
           <select data-status-id="${item.id}" class="tracker-status-select px-3 py-1.5 text-xs font-semibold border border-slate-300 rounded-xl bg-white">
             ${['Drafted', 'Filed', 'Awaiting Reply', 'Escalated', 'Resolved'].map((st) => `<option value="${st}" ${item.status === st ? 'selected' : ''}>${st}</option>`).join('')}
@@ -319,26 +507,54 @@ function renderTracker() {
       saveTracker(state.tracker);
       renderTracker();
       updateBadge();
-      showToast('Case removed from tracker');
+      showToast('Case removed');
     });
   });
+}
+
+function renderPortals() {
+  document.getElementById('portals-grid').innerHTML = PORTALS.map((p) => `
+    <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs flex flex-col justify-between gap-3">
+      <div>
+        <h4 class="text-base font-bold text-slate-900">${p.name}</h4>
+        <p class="text-xs text-slate-600 mt-1 leading-relaxed">${p.desc}</p>
+      </div>
+      <a href="${p.url}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-700 hover:underline">
+        <span>Visit ${p.url.replace('https://', '')}</span>
+        <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+      </a>
+    </div>
+  `).join('');
 }
 
 function updateBadge() {
   document.getElementById('tracker-badge').textContent = state.tracker.length;
 }
 
+function goHome() {
+  state.view = 'home';
+  toggleSidebar(false);
+  renderAll();
+}
+
 function renderAll() {
-  const isDrafter = state.view === 'drafter';
-  document.getElementById('view-drafter').classList.toggle('hidden', !isDrafter);
-  document.getElementById('view-tracker').classList.toggle('hidden', isDrafter);
+  const isHome = state.view === 'home';
+  document.getElementById('view-home').classList.toggle('hidden', !isHome);
+  document.getElementById('inner-main').classList.toggle('hidden', isHome);
 
-  const navDrafter = document.getElementById('nav-drafter');
-  const navTracker = document.getElementById('nav-tracker');
-  navDrafter.className = `px-3.5 py-1.5 rounded-lg text-sm font-medium transition flex items-center gap-1.5 ${isDrafter ? 'bg-amber-500 text-slate-950' : 'text-slate-300 hover:text-white'}`;
-  navTracker.className = `px-3.5 py-1.5 rounded-lg text-sm font-medium transition flex items-center gap-1.5 ${!isDrafter ? 'bg-amber-500 text-slate-950' : 'text-slate-300 hover:text-white'}`;
+  ['drafter', 'tracker', 'portals'].forEach((v) => {
+    document.getElementById(`view-${v}`).classList.toggle('hidden', state.view !== v);
+  });
 
-  if (isDrafter) {
+  ['home', 'drafter', 'tracker', 'portals'].forEach((v) => {
+    const btn = document.getElementById(`nav-${v}`);
+    const active = state.view === v;
+    btn.className = `w-full px-3.5 py-2.5 rounded-xl text-sm font-medium transition flex items-center ${v === 'tracker' ? 'justify-between' : 'gap-2.5'} ${active ? 'nd-nav-active text-white' : 'text-teal-100/80 hover:bg-white/10 hover:text-white'}`;
+  });
+
+  document.getElementById('top-home-btn').classList.toggle('hidden', isHome);
+
+  if (state.view === 'drafter') {
     renderStepper();
     document.getElementById('step-1').classList.toggle('hidden', state.step !== 1);
     document.getElementById('step-2').classList.toggle('hidden', state.step !== 2);
@@ -346,9 +562,13 @@ function renderAll() {
     if (state.step === 1) renderStep1();
     if (state.step === 2) renderStep2();
     if (state.step === 3) renderStep3();
-  } else {
+  } else if (state.view === 'tracker') {
     renderTracker();
+  } else if (state.view === 'portals') {
+    renderPortals();
   }
+
+  renderAccountUI();
   updateBadge();
   if (window.lucide) lucide.createIcons();
 }
@@ -361,19 +581,112 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
+function toggleSidebar(open) {
+  document.getElementById('sidebar').classList.toggle('-translate-x-full', !open);
+  document.getElementById('sidebar-backdrop').classList.toggle('hidden', !open);
+}
+
 function openTrackerModal(prefillSitId) {
   const sel = document.getElementById('modal-situation');
   sel.innerHTML = SITUATIONS.map((s) => `<option value="${s.id}" ${s.id === prefillSitId ? 'selected' : ''}>${s.title}</option>`).join('');
   const sit = SITUATIONS.find((s) => s.id === prefillSitId) || SITUATIONS[0];
-  document.getElementById('modal-title').value = sit.title;
+  const route = getResolvedRouting(sit, state.answers);
+  document.getElementById('modal-title').value = sit.hasConcernMapper ? `${sit.title.split('—')[0].trim()} — ${route.authority}` : sit.title;
   document.getElementById('modal-date').value = new Date().toISOString().slice(0, 10);
   document.getElementById('modal-ref').value = '';
   document.getElementById('tracker-modal').classList.remove('hidden');
 }
 
+function openAccountModal(mode) {
+  state.accountModalMode = mode;
+  document.getElementById('account-menu').classList.add('hidden');
+  document.getElementById('account-modal-title').textContent = mode === 'profile' ? 'Profile & Default Address' : 'Preferences & Settings';
+  document.getElementById('acct-profile-fields').classList.toggle('hidden', mode !== 'profile');
+  document.getElementById('acct-settings-fields').classList.toggle('hidden', mode !== 'settings');
+  document.getElementById('acct-input-name').value = state.account.name || '';
+  document.getElementById('acct-input-address').value = state.account.address || '';
+  document.getElementById('acct-input-tone').value = state.account.tone || 'Formal Legal';
+  document.getElementById('acct-input-theme').value = state.account.theme || 'teal';
+  document.getElementById('account-modal').classList.remove('hidden');
+}
+
 // Event Bindings
-document.getElementById('nav-drafter').addEventListener('click', () => { state.view = 'drafter'; renderAll(); });
-document.getElementById('nav-tracker').addEventListener('click', () => { state.view = 'tracker'; renderAll(); });
+document.getElementById('open-sidebar-btn').addEventListener('click', () => toggleSidebar(true));
+document.getElementById('close-sidebar-btn').addEventListener('click', () => toggleSidebar(false));
+document.getElementById('sidebar-backdrop').addEventListener('click', () => toggleSidebar(false));
+document.getElementById('brand-home-btn').addEventListener('click', goHome);
+document.getElementById('top-home-btn').addEventListener('click', goHome);
+
+['home', 'drafter', 'tracker', 'portals'].forEach((v) => {
+  document.getElementById(`nav-${v}`).addEventListener('click', () => {
+    state.view = v;
+    if (v === 'drafter') state.step = 1;
+    toggleSidebar(false);
+    renderAll();
+  });
+});
+
+document.getElementById('home-start-btn').addEventListener('click', () => { state.view = 'drafter'; state.step = 1; state.category = 'All'; renderAll(); });
+document.getElementById('home-tracker-btn').addEventListener('click', () => { state.view = 'tracker'; renderAll(); });
+document.getElementById('home-opt-drafter').addEventListener('click', () => { state.view = 'drafter'; state.step = 1; state.category = 'All'; renderAll(); });
+document.getElementById('home-opt-tracker').addEventListener('click', () => { state.view = 'tracker'; renderAll(); });
+document.getElementById('home-opt-portals').addEventListener('click', () => { state.view = 'portals'; renderAll(); });
+
+document.querySelectorAll('.quick-cat-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    state.view = 'drafter';
+    state.step = 1;
+    state.category = btn.dataset.quickCat;
+    renderAll();
+  });
+});
+
+document.getElementById('account-trigger-btn').addEventListener('click', (e) => {
+  e.stopPropagation();
+  document.getElementById('account-menu').classList.toggle('hidden');
+});
+document.addEventListener('click', (e) => {
+  const menu = document.getElementById('account-menu');
+  if (!menu.classList.contains('hidden') && !menu.contains(e.target)) {
+    menu.classList.add('hidden');
+  }
+});
+
+document.getElementById('acct-profile-btn').addEventListener('click', () => openAccountModal('profile'));
+document.getElementById('acct-settings-btn').addEventListener('click', () => openAccountModal('settings'));
+document.getElementById('acct-switch-btn').addEventListener('click', () => {
+  const nextIdx = ((state.account.accountIndex || 0) + 1) % DEMO_ACCOUNTS.length;
+  state.account = { ...state.account, ...DEMO_ACCOUNTS[nextIdx], accountIndex: nextIdx };
+  saveAccount(state.account);
+  document.getElementById('account-menu').classList.add('hidden');
+  renderAccountUI();
+  showToast(`Switched to ${state.account.name}`);
+});
+document.getElementById('acct-signout-btn').addEventListener('click', () => {
+  state.account = { name: 'Guest Citizen', role: 'Local Session', address: '', tone: 'Formal Legal', accountIndex: 0 };
+  saveAccount(state.account);
+  document.getElementById('account-menu').classList.add('hidden');
+  renderAccountUI();
+  showToast('Switched to Guest session');
+});
+
+document.getElementById('close-acct-modal-btn').addEventListener('click', () => document.getElementById('account-modal').classList.add('hidden'));
+document.getElementById('cancel-acct-modal-btn').addEventListener('click', () => document.getElementById('account-modal').classList.add('hidden'));
+document.getElementById('account-modal-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  if (state.accountModalMode === 'profile') {
+    state.account.name = document.getElementById('acct-input-name').value.trim() || 'Citizen User';
+    state.account.address = document.getElementById('acct-input-address').value.trim();
+  } else {
+    state.account.tone = document.getElementById('acct-input-tone').value;
+    state.account.theme = document.getElementById('acct-input-theme').value;
+  }
+  saveAccount(state.account);
+  document.getElementById('account-modal').classList.add('hidden');
+  renderAccountUI();
+  showToast('Account updated');
+});
+
 document.getElementById('situation-search').addEventListener('input', (e) => { state.search = e.target.value; renderStep1(); });
 document.getElementById('back-to-step-1').addEventListener('click', () => { state.step = 1; renderAll(); });
 document.getElementById('back-to-step-2').addEventListener('click', () => { state.step = 2; renderAll(); });
@@ -381,15 +694,52 @@ document.getElementById('back-to-step-2').addEventListener('click', () => { stat
 document.getElementById('fill-demo-btn').addEventListener('click', () => {
   const sit = getSelectedSituation();
   state.answers = { ...sit.demo };
+  state.timingEligible = 'yes';
+  if (sit.clauses) state.answers.clauses = sit.clauses.filter((c) => c.checked).map((c) => c.id);
   renderStep2();
-  showToast('Demo details filled');
+  showToast('Demo case filled');
+});
+
+document.getElementById('clear-form-btn').addEventListener('click', () => {
+  state.answers = {};
+  renderStep2();
+  showToast('Form cleared');
 });
 
 document.getElementById('questions-form').addEventListener('submit', (e) => {
   e.preventDefault();
+  if (state.timingEligible === 'no') return;
+
+  const sit = getSelectedSituation();
+  let hasError = false;
+  sit.questions.forEach((q) => {
+    const input = document.getElementById(`q-${q.key}`);
+    const errEl = input && input.parentElement ? input.parentElement.querySelector('.field-error') : null;
+    if (q.required && input && !String(input.value || '').trim()) {
+      hasError = true;
+      input.classList.add('border-rose-500', 'ring-1', 'ring-rose-500');
+      if (errEl) errEl.classList.remove('hidden');
+    } else if (input) {
+      input.classList.remove('border-rose-500', 'ring-1', 'ring-rose-500');
+      if (errEl) errEl.classList.add('hidden');
+    }
+  });
+
+  if (hasError) {
+    showToast('Please fill all mandatory (*) fields');
+    return;
+  }
+
   const formData = new FormData(e.target);
   const ans = {};
-  for (const [k, v] of formData.entries()) ans[k] = String(v).trim();
+  for (const [k, v] of formData.entries()) {
+    if (k === 'clauses') {
+      if (!ans.clauses) ans.clauses = [];
+      ans.clauses.push(String(v));
+    } else if (k !== 'timingGate') {
+      ans[k] = String(v).trim();
+    }
+  }
   state.answers = ans;
   state.step = 3;
   renderAll();
@@ -398,7 +748,7 @@ document.getElementById('questions-form').addEventListener('submit', (e) => {
 document.getElementById('copy-draft-btn').addEventListener('click', () => {
   const text = document.getElementById('printable-letter').textContent;
   if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(text).then(() => showToast('Draft copied to clipboard')).catch(() => fallbackCopy(text));
+    navigator.clipboard.writeText(text).then(() => showToast('Draft copied')).catch(() => fallbackCopy(text));
   } else {
     fallbackCopy(text);
   }
@@ -409,12 +759,11 @@ function fallbackCopy(text) {
   ta.value = text;
   document.body.appendChild(ta);
   ta.select();
-  try { document.execCommand('copy'); showToast('Draft copied to clipboard'); } catch (e) {}
+  try { document.execCommand('copy'); showToast('Draft copied'); } catch (e) {}
   document.body.removeChild(ta);
 }
 
 document.getElementById('print-draft-btn').addEventListener('click', () => window.print());
-
 document.getElementById('download-pdf-btn').addEventListener('click', () => {
   const text = document.getElementById('printable-letter').textContent;
   const sit = getSelectedSituation();
@@ -428,10 +777,7 @@ document.getElementById('download-pdf-btn').addEventListener('click', () => {
     let y = 54;
     const pageHeight = doc.internal.pageSize.getHeight();
     lines.forEach((line) => {
-      if (y > pageHeight - 48) {
-        doc.addPage();
-        y = 54;
-      }
+      if (y > pageHeight - 48) { doc.addPage(); y = 54; }
       doc.text(line, margin, y);
       y += 16;
     });
@@ -451,12 +797,13 @@ document.getElementById('tracker-modal-form').addEventListener('submit', (e) => 
   e.preventDefault();
   const sitId = document.getElementById('modal-situation').value;
   const sit = SITUATIONS.find((s) => s.id === sitId) || SITUATIONS[0];
+  const route = getResolvedRouting(sit, state.answers);
   const newItem = {
     id: 'case-' + Date.now(),
     situationId: sit.id,
     title: document.getElementById('modal-title').value.trim(),
-    authority: sit.authority,
-    portalUrl: sit.portalUrl,
+    authority: route.authority,
+    portalUrl: route.portalUrl,
     filingDate: document.getElementById('modal-date').value,
     refNumber: document.getElementById('modal-ref').value.trim(),
     status: 'Filed',
