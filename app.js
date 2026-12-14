@@ -112,11 +112,66 @@ const THEMES = {
 
     const STORAGE_KEY = 'nyayadesk_tracker_v2';
     const ACCOUNT_KEY = 'nyayadesk_account_v1';
+    const USERS_KEY = 'nyayadesk_users_v1';
+    const SESSION_KEY = 'nyayadesk_session_v1';
 
-    const DEMO_ACCOUNTS = [
-      { name: 'Citizen User', role: 'Citizen Account', address: 'Lucknow, Uttar Pradesh' },
-      { name: 'Legal Aid Desk', role: 'Secondary Profile', address: 'New Delhi, India' }
+    function hashPassword(pw) {
+      let h = 0;
+      const s = String(pw || '');
+      for (let i = 0; i < s.length; i++) {
+        h = ((h << 5) - h) + s.charCodeAt(i);
+        h |= 0;
+      }
+      return 'nd_' + Math.abs(h).toString(36);
+    }
+
+    const DEFAULT_USERS = [
+      {
+        name: 'Rohan Mehta',
+        email: 'rohan.mehta@example.in',
+        phone: '+91 98390 11223',
+        address: 'Gomti Nagar, Lucknow, Uttar Pradesh',
+        role: 'Citizen',
+        passwordHash: hashPassword('Citizen@123'),
+        createdAt: '2026-01-15'
+      },
+      {
+        name: 'Admin Desk',
+        email: 'admin@nyayadesk.in',
+        phone: '+91 94150 99887',
+        address: 'NyayaDesk Operations, Lucknow',
+        role: 'Administrator',
+        passwordHash: hashPassword('Admin@123'),
+        createdAt: '2026-01-15'
+      }
     ];
+
+    function loadUsers() {
+      try {
+        const raw = localStorage.getItem(USERS_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length) return parsed;
+        }
+      } catch (e) {}
+      try { localStorage.setItem(USERS_KEY, JSON.stringify(DEFAULT_USERS)); } catch (e) {}
+      return DEFAULT_USERS.map((u) => ({ ...u }));
+    }
+
+    function saveUsers(users) {
+      try { localStorage.setItem(USERS_KEY, JSON.stringify(users)); } catch (e) {}
+    }
+
+    function loadSessionEmail() {
+      try { return localStorage.getItem(SESSION_KEY) || ''; } catch (e) { return ''; }
+    }
+
+    function saveSessionEmail(email) {
+      try {
+        if (email) localStorage.setItem(SESSION_KEY, email);
+        else localStorage.removeItem(SESSION_KEY);
+      } catch (e) {}
+    }
 
     function daysAgoISO(n) {
       const d = new Date();
@@ -125,11 +180,35 @@ const THEMES = {
     }
 
     function loadAccount() {
+      const sessEmail = loadSessionEmail();
+      if (sessEmail) {
+        const users = loadUsers();
+        const found = users.find((u) => u.email.toLowerCase() === sessEmail.toLowerCase());
+        if (found) {
+          let prefs = { tone: 'Formal Legal', theme: 'teal' };
+          try {
+            const raw = localStorage.getItem(ACCOUNT_KEY);
+            if (raw) {
+              const p = JSON.parse(raw);
+              prefs = { tone: p.tone || 'Formal Legal', theme: p.theme || 'teal' };
+            }
+          } catch (e) {}
+          return {
+            name: found.name,
+            email: found.email,
+            phone: found.phone || '',
+            role: found.role || 'Citizen',
+            address: found.address || '',
+            isAuthenticated: true,
+            ...prefs
+          };
+        }
+      }
       try {
         const raw = localStorage.getItem(ACCOUNT_KEY);
         if (raw) return JSON.parse(raw);
       } catch (e) {}
-      return { ...DEMO_ACCOUNTS[0], tone: 'Formal Legal', theme: 'teal', accountIndex: 0 };
+      return { name: 'Guest Citizen', email: '', phone: '', role: 'Guest Session', address: 'Lucknow, Uttar Pradesh', isAuthenticated: false, tone: 'Formal Legal', theme: 'teal' };
     }
 
     function saveAccount(acc) {
@@ -216,13 +295,28 @@ const THEMES = {
 
     function renderAccountUI() {
       const a = state.account;
-      const initials = (a.name || 'GU').split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+      const initials = (a.name || 'GC').split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase();
       document.getElementById('account-avatar').textContent = initials || 'ND';
-      document.getElementById('account-name').textContent = a.name || 'Guest User';
-      document.getElementById('account-role').textContent = a.role || 'Citizen Account';
-      document.getElementById('menu-account-name').textContent = a.name || 'Guest User';
-      document.getElementById('menu-account-city').textContent = a.address || 'No default address';
+      document.getElementById('account-name').textContent = a.name || 'Guest Citizen';
+      document.getElementById('account-role').textContent = a.isAuthenticated ? `${a.role || 'Citizen'} · Signed In` : (a.role || 'Guest Session');
+      document.getElementById('menu-account-name').textContent = a.name || 'Guest Citizen';
+      document.getElementById('menu-account-city').textContent = a.email || a.address || 'Not signed in';
       document.getElementById('active-tone-pill').textContent = `Tone: ${a.tone || 'Formal Legal'}`;
+
+      const topAuthBtn = document.getElementById('top-auth-btn');
+      const topUserWrap = document.getElementById('top-user-wrap');
+      const topUserLabel = document.getElementById('top-user-label');
+      const switchLabel = document.getElementById('acct-switch-label');
+      if (a.isAuthenticated) {
+        if (topAuthBtn) topAuthBtn.classList.add('hidden');
+        if (topUserWrap) topUserWrap.classList.remove('hidden');
+        if (topUserLabel) topUserLabel.textContent = `${a.name} (${a.role || 'Citizen'})`;
+        if (switchLabel) switchLabel.textContent = 'Switch Account';
+      } else {
+        if (topAuthBtn) topAuthBtn.classList.remove('hidden');
+        if (topUserWrap) topUserWrap.classList.add('hidden');
+        if (switchLabel) switchLabel.textContent = 'Sign In / Create Account';
+      }
       applyTheme(a.theme || 'teal');
     }
 
@@ -543,6 +637,12 @@ const THEMES = {
 
     function renderStep2() {
       const sit = getSelectedSituation();
+      if (state.account && state.account.isAuthenticated) {
+        if (!state.answers.name && state.account.name) state.answers.name = state.account.name;
+        if (!state.answers.address && state.account.address) state.answers.address = state.account.address;
+        if (!state.answers.phone && state.account.phone) state.answers.phone = state.account.phone;
+        if (!state.answers.email && state.account.email) state.answers.email = state.account.email;
+      }
       document.getElementById('step2-title').textContent = sit.title;
       document.getElementById('step2-subtitle').textContent = sit.hasConcernMapper
         ? 'Check your concern below — NyayaDesk auto-maps the exact authority & filing mode.'
@@ -951,23 +1051,156 @@ const THEMES = {
       }
     });
 
+    let authMode = 'login';
+    function openAuthModal(mode = 'login') {
+      authMode = mode;
+      document.getElementById('account-menu').classList.add('hidden');
+      document.getElementById('auth-error').classList.add('hidden');
+      const isLogin = mode === 'login';
+      document.getElementById('auth-modal-title').textContent = isLogin ? 'Sign In to NyayaDesk' : 'Create Your NyayaDesk Account';
+      document.getElementById('auth-login-form').classList.toggle('hidden', !isLogin);
+      document.getElementById('auth-signup-form').classList.toggle('hidden', isLogin);
+      document.getElementById('auth-tab-login').className = isLogin
+        ? 'py-2 text-xs font-semibold rounded-lg bg-white text-slate-900 shadow-sm transition'
+        : 'py-2 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition';
+      document.getElementById('auth-tab-signup').className = !isLogin
+        ? 'py-2 text-xs font-semibold rounded-lg bg-white text-slate-900 shadow-sm transition'
+        : 'py-2 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition';
+      document.getElementById('auth-modal').classList.remove('hidden');
+    }
+
+    function completeAuthLogin(user) {
+      saveSessionEmail(user.email);
+      state.account = {
+        ...state.account,
+        name: user.name,
+        email: user.email,
+        phone: user.phone || '',
+        address: user.address || '',
+        role: user.role || 'Citizen',
+        isAuthenticated: true
+      };
+      saveAccount(state.account);
+      document.getElementById('auth-modal').classList.add('hidden');
+      renderAccountUI();
+      if (state.view === 'drafter' && state.step === 2) renderStep2();
+      showToast(`Welcome, ${user.name}`);
+    }
+
+    function signOutUser() {
+      saveSessionEmail('');
+      state.account = {
+        name: 'Guest Citizen',
+        email: '',
+        phone: '',
+        role: 'Guest Session',
+        address: '',
+        isAuthenticated: false,
+        tone: state.account.tone || 'Formal Legal',
+        theme: state.account.theme || 'teal'
+      };
+      saveAccount(state.account);
+      document.getElementById('account-menu').classList.add('hidden');
+      renderAccountUI();
+      showToast('Signed out to Guest session');
+    }
+
+    document.getElementById('top-auth-btn').addEventListener('click', () => openAuthModal('login'));
+    document.getElementById('top-user-pill').addEventListener('click', () => openAccountModal('profile'));
+    document.getElementById('top-signout-btn').addEventListener('click', signOutUser);
+    document.getElementById('close-auth-modal-btn').addEventListener('click', () => document.getElementById('auth-modal').classList.add('hidden'));
+    document.getElementById('auth-tab-login').addEventListener('click', () => openAuthModal('login'));
+    document.getElementById('auth-tab-signup').addEventListener('click', () => openAuthModal('signup'));
+
+    document.getElementById('toggle-login-pw').addEventListener('click', () => {
+      const inp = document.getElementById('login-password');
+      const btn = document.getElementById('toggle-login-pw');
+      const isPw = inp.type === 'password';
+      inp.type = isPw ? 'text' : 'password';
+      btn.textContent = isPw ? 'Hide' : 'Show';
+    });
+
+    document.getElementById('demo-citizen-login-btn').addEventListener('click', () => {
+      const users = loadUsers();
+      const citizen = users.find((u) => u.email === 'rohan.mehta@example.in') || DEFAULT_USERS[0];
+      completeAuthLogin(citizen);
+    });
+
+    document.getElementById('demo-admin-login-btn').addEventListener('click', () => {
+      const users = loadUsers();
+      const admin = users.find((u) => u.email === 'admin@nyayadesk.in') || DEFAULT_USERS[1];
+      completeAuthLogin(admin);
+    });
+
+    document.getElementById('auth-login-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById('auth-error');
+      const email = document.getElementById('login-email').value.trim().toLowerCase();
+      const pw = document.getElementById('login-password').value;
+      const users = loadUsers();
+      const user = users.find((u) => u.email.toLowerCase() === email);
+      if (!user || user.passwordHash !== hashPassword(pw)) {
+        errEl.textContent = 'Invalid email or password. Try Demo Citizen or create a new account.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      errEl.classList.add('hidden');
+      e.target.reset();
+      completeAuthLogin(user);
+    });
+
+    document.getElementById('auth-signup-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById('auth-error');
+      const name = document.getElementById('signup-name').value.trim();
+      const email = document.getElementById('signup-email').value.trim().toLowerCase();
+      const phone = document.getElementById('signup-phone').value.trim();
+      const address = document.getElementById('signup-address').value.trim();
+      const role = document.getElementById('signup-role').value;
+      const pw = document.getElementById('signup-password').value;
+      const confirm = document.getElementById('signup-confirm').value;
+
+      if (!name || !email) {
+        errEl.textContent = 'Please enter your full name and email address.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      if (pw.length < 6) {
+        errEl.textContent = 'Password must be at least 6 characters.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      if (pw !== confirm) {
+        errEl.textContent = 'Passwords do not match.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      const users = loadUsers();
+      if (users.some((u) => u.email.toLowerCase() === email)) {
+        errEl.textContent = 'An account with this email already exists. Please sign in instead.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      const newUser = {
+        name,
+        email,
+        phone,
+        address,
+        role,
+        passwordHash: hashPassword(pw),
+        createdAt: new Date().toISOString().slice(0, 10)
+      };
+      users.push(newUser);
+      saveUsers(users);
+      errEl.classList.add('hidden');
+      e.target.reset();
+      completeAuthLogin(newUser);
+    });
+
     document.getElementById('acct-profile-btn').addEventListener('click', () => openAccountModal('profile'));
     document.getElementById('acct-settings-btn').addEventListener('click', () => openAccountModal('settings'));
-    document.getElementById('acct-switch-btn').addEventListener('click', () => {
-      const nextIdx = ((state.account.accountIndex || 0) + 1) % DEMO_ACCOUNTS.length;
-      state.account = { ...state.account, ...DEMO_ACCOUNTS[nextIdx], accountIndex: nextIdx };
-      saveAccount(state.account);
-      document.getElementById('account-menu').classList.add('hidden');
-      renderAccountUI();
-      showToast(`Switched to ${state.account.name}`);
-    });
-    document.getElementById('acct-signout-btn').addEventListener('click', () => {
-      state.account = { name: 'Guest Citizen', role: 'Local Session', address: '', tone: 'Formal Legal', accountIndex: 0 };
-      saveAccount(state.account);
-      document.getElementById('account-menu').classList.add('hidden');
-      renderAccountUI();
-      showToast('Switched to Guest session');
-    });
+    document.getElementById('acct-switch-btn').addEventListener('click', () => openAuthModal('login'));
+    document.getElementById('acct-signout-btn').addEventListener('click', signOutUser);
 
     document.getElementById('close-acct-modal-btn').addEventListener('click', () => document.getElementById('account-modal').classList.add('hidden'));
     document.getElementById('cancel-acct-modal-btn').addEventListener('click', () => document.getElementById('account-modal').classList.add('hidden'));
